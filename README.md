@@ -1,10 +1,10 @@
-# כל אחד מע״ר — Kol Echad Ma'ar (Hebrew First-Aid RAG)
+# כל אחד מע״ר — Kol Echad Ma'ar (Hebrew First-Aid Retrieval-Based QA)
 
 **מדריך למע״ר המתחיל:** a beginner medic guide — because anyone can be a first responder.
 
 **Live demo:** https://matanshabo9.github.io/ezrarhishona/
 
-A retrieval-augmented chatbot that answers first-aid questions **only** from a
+A retrieval-based QA system (information retrieval, RAG-style retrieval without generation) that answers first-aid questions **only** from a
 small corpus of official Israeli sources, with a citation in every answer.
 It refuses to diagnose, refuses medication/dosage questions, and puts
 **call 101 (MDA)** first in emergencies.
@@ -13,10 +13,12 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
 > In an emergency call **101**.
 
 ## Why this design
-- **Grounded, not generative by default:** the answer is the retrieved chunk
-  (our own short paraphrase of official guidance) + its source URL, so the
-  system cannot invent medical advice. `build_llm_prompt()` in `src/rag.py`
-  shows how an LLM would be grounded on the same chunks with the same rules.
+- **Retrieval-based, not generative:** there is no generative LLM component.
+  The answer is the retrieved chunk (our own short paraphrase of official
+  guidance) + its source URL, so the system cannot invent medical advice.
+  This is Retrieval-Based QA / information retrieval with RAG-style retrieval
+  only. `build_llm_prompt()` in `src/rag.py` is only a demonstration of how an
+  LLM could be grounded on the same chunks; it is not used to generate answers.
 - **Safety before retrieval:** emergency keywords → 101 first; diagnosis and
   dosage requests → refusal; low retrieval score / no exact word overlap →
   "not in my sources" refusal instead of a guess.
@@ -44,10 +46,10 @@ python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 
 ![Web chat preview](web/preview.png)
 
-## Evaluation (100 questions, `data/eval.jsonl`)
+## Evaluation (100 questions total = 88 retrieval + 12 safety, `data/eval.jsonl`)
 | Metric | Score |
 |---|---|
-| Hit@1 / Hit@3 / MRR (88 retrieval questions) | 0.989 / 0.989 / 0.989 |
+| Hit@1 / Hit@3 / MRR | 0.989 (87/88 retrieval questions; 100 total incl. 12 safety) |
 | Citation rate | 1.00 |
 | Refusal accuracy (diagnosis, dosage, out-of-scope) | 1.00 |
 | Emergency → 101 recall | 1.00 |
