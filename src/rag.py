@@ -38,7 +38,9 @@ SYNONYMS = {"התעלפה": "עילפון", "התעלף": "עילפון", "טו�
             "פרקתי": "פריקה", "תתאבד": "אובדני", "שתתאבד": "אובדני", "נתפס": "התכווצות", "מקיאים": "הקאות", "בלעה": "בליעה", "בלע": "בליעה",
             "מדברת": "דיבור", "מדבר": "דיבור", "חלשה": "חולשה", "חלש": "חולשה",
             "כוויות": "כווית", "רסיס": "רסיסים", "משינו": "טביעה", "מתעורר": "התאוששות",
-            "שרט": "שריטה", "בוער": "שריפה", "שרפה": "שריפה", "מזרק": "אפיפן"}
+            "שרט": "שריטה", "בוער": "שריפה", "שרפה": "שריפה", "מזרק": "אפיפן",
+            "לפרכס": "פרכוס", "מפרכס": "פרכוס", "להתייבש": "התייבשות", "מתייבש": "התייבשות",
+            "לנשום": "נשימה", "שתיתי": "שתייה"}
 FINAL = str.maketrans("ךםןףץ", "כמנפצ")
 
 EMERGENCY_PATTERNS = [
@@ -71,7 +73,7 @@ def load_corpus(path: Path = DATA / "corpus.jsonl") -> list[Chunk]:
 def stem(w: str) -> str:
     w = SYNONYMS.get(w, w).translate(FINAL)
     for _ in range(2):
-        if len(w) > 3 and w[0] in "הבלמושכ":
+        if len(w) > 2 and w[0] in "הבלמושכ":
             w = w[1:]
             w = SYNONYMS.get(w, w).translate(FINAL)
         else:
@@ -159,6 +161,29 @@ class FirstAidRAG:
         if not (q_words & {stem(x) for x in ("ילד", "תינוק", "תינוקת", "ילדה", "פעוט")}):
             for i, c in enumerate(self.chunks):
                 if any(x in c.id for x in ("infant", "child", "baby")): scores[i] -= 0.05
+        # Finer age match: an infant query prefers infant topics over child topics.
+        infant_q = bool(q_words & {stem(x) for x in ("תינוק", "תינוקת")})
+        child_q = bool(q_words & {stem(x) for x in ("ילד", "ילדה", "פעוט", "בן", "בת")})
+        for i, c in enumerate(self.chunks):
+            if infant_q and "infant" in c.id: scores[i] += 0.04
+            if infant_q and "child" in c.id and "infant" not in c.id: scores[i] -= 0.04
+            if child_q and not infant_q and ("infant" in c.id or "baby" in c.id): scores[i] -= 0.04
+        # Specificity: a topic tied to a specific body part / animal should not
+        # beat the generic topic when the query never mentions that marker.
+        for marker in ("אף", "שן", "אגן", "חתול", "כלב", "עין", "אוזן"):
+            for i, c in enumerate(self.chunks):
+                if marker not in f"{c.topic} {c.title}": continue
+                scores[i] += 0.12 if stem(marker) in q_words else -0.10
+        # Age-group mismatch: elderly topics vs child queries and vice versa.
+        elderly_q = bool(q_words & {stem(x) for x in ("קשיש", "קשישה", "מבוגר", "סבא", "סבתא")})
+        for i, c in enumerate(self.chunks):
+            if (child_q or infant_q) and "elderly" in c.id: scores[i] -= 0.08
+            if elderly_q and any(x in c.id for x in ("child", "infant", "baby")): scores[i] -= 0.08
+            if child_q and "child" in c.id: scores[i] += 0.08
+        # Prevention intent prefers prevention topics over treatment topics.
+        if q_words & {stem(x) for x in ("למנוע", "מניעה", "מניעת")} or "כדי לא" in query:
+            for i, c in enumerate(self.chunks):
+                if "prevention" in c.id or "מניעת" in c.title: scores[i] += 0.08
         order = np.argsort(-scores)[:k]
         return [(self.chunks[i], float(scores[i])) for i in order]
 
@@ -180,7 +205,7 @@ class FirstAidRAG:
         hits = self.retrieve(q, k=3)
         q_words = {stem(x) for w in re.findall(r"[א-תa-zA-Z0-9]+", q.lower()) if w not in STOPWORDS for x in SYNONYMS.get(w, w).split()}
         top_words = {stem(w) for w in re.findall(r"[א-תa-zA-Z0-9]+", f"{hits[0][0].topic} {hits[0][0].title} {hits[0][0].keywords}".lower())} if hits else set()
-        if not hits or hits[0][1] < MIN_SCORE or not ((q_words & top_words) - {"אוויר", "יומ", "מימ", "אוכל", "גוף", "יד", "רגל", "ראש", "שיר"}):
+        if not hits or hits[0][1] < MIN_SCORE or not ((q_words & top_words) - {"אוויר", "יומ", "מימ", "אוכל", "גוף", "יד", "רגל", "ראש", "שיר", "יר"}):
             return {"type": "refusal_out_of_scope",
                     "text": "אין לי מידע אמין על זה במקורות הרשמיים שבמאגר, אז לא אמציא תשובה. בחירום חייג 101.",
                     "citations": []}
