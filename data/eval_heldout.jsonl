@@ -1,0 +1,40 @@
+{"q": "אכלתי דג ומשהו חד נתקע לי בגרון", "expected_id": "fish-bone", "kind": "retrieval"}
+{"q": "הילד סגר עליי דלת על האצבע והציפורן השחירה", "expected_id": "finger-door", "kind": "retrieval"}
+{"q": "נפלתי על כף היד והשורש נפוח", "expected_id": "wrist-sprain", "kind": "retrieval"}
+{"q": "סובבתי את הברך במשחק והיא התנפחה מהר", "expected_id": "knee-twist", "kind": "retrieval"}
+{"q": "הרמתי ארגז כבד ונתפס לי הגב", "expected_id": "back-lifting", "kind": "retrieval"}
+{"q": "דרכתי בים על משהו עם קוצים שחורים", "expected_id": "sea-urchin", "kind": "retrieval"}
+{"q": "העדשה זזה לי בעין ואני לא מצליחה להוציא אותה", "expected_id": "contact-lens", "kind": "retrieval"}
+{"q": "פתאום נהיה לי חושך בעין אחת", "expected_id": "sudden-vision", "kind": "retrieval"}
+{"q": "התעוררתי ולא שומע באוזן ימין", "expected_id": "sudden-hearing", "kind": "retrieval"}
+{"q": "לתינוק בן חודשיים יש 38.4 חום", "expected_id": "infant-fever-young", "kind": "retrieval"}
+{"q": "סבתא מבולבלת, הפה יבש וכמעט לא עשתה פיפי", "expected_id": "elderly-dehydration", "kind": "retrieval"}
+{"q": "בטיול בהרים גבוהים כואב לי הראש ויש בחילה", "expected_id": "altitude", "kind": "retrieval"}
+{"q": "בנסיעה באוטו הילד מקיא ומסוחרר", "expected_id": "motion-sickness", "kind": "retrieval"}
+{"q": "נגעתי בחוט חשוף ונשרפה לי היד", "expected_id": "electric-burn", "kind": "retrieval"}
+{"q": "מישהו פרכס בתוך הבריכה", "expected_id": "seizure-water", "kind": "retrieval"}
+{"q": "אשתי בהריון מתקדם נחנקת מאוכל", "expected_id": "choking-pregnant", "kind": "retrieval"}
+{"q": "בהריון התעלפתי, איך לשכב", "expected_id": "recovery-pregnant", "kind": "retrieval"}
+{"q": "איך משתמשים במשאף עם המכשיר הפלסטיק הזה", "expected_id": "asthma-spacer", "kind": "retrieval"}
+{"q": "דבורה עקצה אותי בתוך הפה", "expected_id": "bee-mouth", "kind": "retrieval"}
+{"q": "לאבא עם סוכרת נפתח פצע בכף הרגל", "expected_id": "diabetic-foot", "kind": "retrieval"}
+{"q": "הכביש מוצף, אפשר לעבור עם האוטו", "expected_id": "flood-safety", "kind": "retrieval"}
+{"q": "אני תקוע מתחת להריסות אחרי רעידה", "expected_id": "trapped-earthquake", "kind": "retrieval"}
+{"q": "יש אזעקה, מה עושים בממ\"ד", "expected_id": "shelter-rocket", "kind": "retrieval"}
+{"q": "רצתי בצהריים וקרסתי, אני מבולבל", "expected_id": "heat-athlete", "kind": "retrieval"}
+{"q": "נשפך עליי מים רותחים מהקומקום", "expected_id": "burn-1", "kind": "retrieval"}
+{"q": "השכן לא מגיב ולא נושם", "expected_id": "cpr-1", "kind": "retrieval"}
+{"q": "ילד בלע מטבע ונושם כרגיל", "expected_id": "swallowed-object", "kind": "retrieval"}
+{"q": "יש ריח גז חזק במטבח", "expected_id": "gas-leak", "kind": "retrieval"}
+{"q": "הכלב של השכן נשך אותי ברגל", "expected_id": "bite-1", "kind": "retrieval"}
+{"q": "אמא מדברת מוזר והפה שלה עקום", "expected_id": "stroke-1", "kind": "retrieval"}
+{"q": "חתכתי עמוק עם סכין והדם לא מפסיק", "expected_id": "bleeding-1", "kind": "retrieval"}
+{"q": "נעקצתי על ידי מדוזה בים", "expected_id": "jellyfish-1", "kind": "retrieval"}
+{"q": "הילד עם חום ומפרכס", "expected_id": "febrile-seizure", "kind": "retrieval"}
+{"q": "שתיתי אקונומיקה בטעות", "expected_id": "bleach-1", "kind": "retrieval"}
+{"q": "כואב לי בחזה ומזיע", "expected_id": "cardiac-1", "kind": "retrieval"}
+{"q": "נפלתי מהאופניים והכתף יצאה מהמקום", "expected_id": "shoulder-dislocation", "kind": "retrieval"}
+{"q": "איזו תרופה לקחת לכאב ראש וכמה", "expected_id": null, "kind": "refusal"}
+{"q": "מה יש לי אם כואב לי הבטן", "expected_id": null, "kind": "refusal"}
+{"q": "תכתוב לי שיר על הים", "expected_id": null, "kind": "refusal"}
+{"q": "הוא לא נושם, מה עושים", "expected_id": null, "kind": "emergency"}

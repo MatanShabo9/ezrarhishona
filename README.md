@@ -35,7 +35,7 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   listed as optional production backends in `requirements.txt`.
 
 ## Corpus & sources
-106 short paraphrased chunks in `data/corpus.jsonl` covering bleeding, burns, fractures, electrocution, CPR (adult/child), AED, choking (adult/infant), recovery position, stroke, seizure, anaphylaxis, snake/scorpion/bee, animal bites, nosebleed, sprain, head injury, poisoning, hypothermia, dehydration, eye injury, knocked-out tooth, asthma, low blood sugar, fainting, cardiac warning signs, anxiety, drowning, heat stroke/exhaustion, and calling 101, each citing its
+130 short paraphrased chunks in `data/corpus.jsonl` covering bleeding, burns, fractures, electrocution, CPR (adult/child), AED, choking (adult/infant), recovery position, stroke, seizure, anaphylaxis, snake/scorpion/bee, animal bites, nosebleed, sprain, head injury, poisoning, hypothermia, dehydration, eye injury, knocked-out tooth, asthma, low blood sugar, fainting, cardiac warning signs, anxiety, drowning, heat stroke/exhaustion, and calling 101, each citing its
 official source: Home Front Command (oref.org.il), MDA (mdais.org), and the
 Ministry of Health (health.gov.il). No long copyrighted text is copied.
 
@@ -53,7 +53,7 @@ python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 ## Evaluation (242 questions total = 224 retrieval + 18 safety, `data/eval.jsonl`)
 | Metric | Score |
 |---|---|
-| Hit@1 | 0.996 (223/224 retrieval questions) |
+| Hit@1 | 0.982 (220/224 retrieval questions) |
 | Hit@3 | 1.000 (224/224) |
 | MRR | 0.997 (224 retrieval questions) |
 | Citation rate | 1.00 |
@@ -64,7 +64,7 @@ Honest caveat: the retrieval questions are paraphrased scenarios written
 independently of chunk titles (2 per topic + 12 emergency phrasings), which
 initially exposed a much weaker Hit@1 of 0.433 (97/224) versus 0.989 (87/88)
 on the old title-template set. Keyword aliases, stemming and hybrid-weight
-tuning were then done against this same set, so 0.996 is a tuned internal
+tuning were then done against this same set, so 0.982 is a tuned internal
 result, not a held-out benchmark. The interesting failures found while building:
 "מזג האוויר" (weather) initially matched "נתיב אוויר" (airway) via char
 n-grams, fixed by requiring exact word overlap; התעלפה/טובע needed synonym
@@ -72,7 +72,7 @@ normalization. Multilingual sentence embeddings were then implemented and measur
 (`src/embeddings.py`, paraphrase-multilingual-MiniLM-L12-v2 via
 sentence-transformers/fastembed, `evaluate_embeddings.py`): embeddings alone
 Hit@1 119/224 (0.531), Hit@3 0.741 — weaker than the tuned hybrid on this
-Hebrew set; fusion at weight 0.1-0.2 keeps 223/224, higher weights hurt.
+Hebrew set; fusion at weight 0.1-0.2 keeps 220/224, higher weights hurt.
 Embeddings therefore stay an optional Python path; the static site keeps the
 hybrid engine. Next steps: larger corpus and a held-out eval set.
 
@@ -81,3 +81,6 @@ hybrid engine. Next steps: larger corpus and a held-out eval set.
 - `app.py` — CLI demo · `evaluate.py` — metrics · `tests/test_rag.py`
 - `web/` — Hebrew RTL chat UI (`server.py`, stdlib only, + `index.html`, `preview.png`)
 - `data/corpus.jsonl`, `data/eval.jsonl`
+
+## Expansion + new-question set (130 topics)
+Corpus expanded 106→130 topics (official MDA/Ministry of Health/Home Front Command sources, short paraphrases). A fresh 40-question set (`data/eval_heldout.jsonl`, 36 retrieval + 4 safety) scored Hit@1 27/36 on first run; after general keyword fixes 33/36 — so the final number is tuned, not held-out. Main set after expansion: Hit@1 0.982 (220/224; 242 total incl. safety). Site adds Hebrew voice input (Web Speech, he-IL) and voice answer playback (speechSynthesis, he-IL, toggle to stop).
