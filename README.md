@@ -2,6 +2,8 @@
 
 **מדריך למע״ר המתחיל:** a beginner medic guide — because anyone can be a first responder.
 
+**Live demo:** https://muse.ai/s/kl-khd-m-r-xgc6xuxaxpxqxyxuxsxe/sCkeE5a8TtAdgK7vEkc6eCDLtIsXYKvodCd2U7hHjlI
+
 A retrieval-augmented chatbot that answers first-aid questions **only** from a
 small corpus of official Israeli sources, with a citation in every answer.
 It refuses to diagnose, refuses medication/dosage questions, and puts
