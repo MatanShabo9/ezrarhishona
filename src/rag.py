@@ -29,12 +29,15 @@ DISCLAIMER = "מידע כללי בלבד, אינו מחליף רופא או צו
 MIN_SCORE = 0.12
 STOPWORDS = {"מה", "איך", "האם", "של", "את", "על", "עם", "לי", "לו", "היא", "הוא", "עושים", "לעשות", "מחר"}
 SYNONYMS = {"התעלפה": "עילפון", "התעלף": "עילפון", "טובע": "טביעה", "טובעת": "טביעה",
-            "נכוויתי": "כוויה", "נכווה": "כוויה", "התחשמל": "התחשמלות", "שבר": "שברים", "לשבר": "שברים", "נחנק": "חנק"}
+            "נכוויתי": "כוויה", "נכווה": "כוויה", "התחשמל": "התחשמלות", "שבר": "שברים", "לשבר": "שברים", "נחנק": "חנק",
+            "נחתכתי": "חתך", "נשך": "נשיכה", "נעקצתי": "עקיצה", "הוכשתי": "הכשה", "נפל": "נפילה", "נפלה": "נפילה",
+            "מקיא": "הקאות", "משלשל": "שלשולים", "מסוחרר": "סחרחורת", "מתכווץ": "התכווצות", "נשרף": "כוויה"}
+FINAL = str.maketrans("ךםןףץ", "כמנפצ")
 
 EMERGENCY_PATTERNS = [
     r"לא נושם", r"אינו נושם", r"לא מגיב", r"מחוסר הכרה", r"איבד הכרה",
     r"כאב בחזה", r"לחץ בחזה", r"קוצר נשימה", r"דימום.*לא נעצר",
-    r"נחנק", r"טובע", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הרעלה", r"חבלת ראש", r"אסתמה",
+    r"נחנק", r"טובע", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הרעלה", r"חבלת ראש", r"אסתמה", r"סוללת כפתור", r"קטיעה", r"פחמן חד", r"מנת יתר", r"אובדנ", r"דימום בהריון",
 ]
 DIAGNOSIS_PATTERNS = [
     r"מה יש לי", r"אבחן", r"אבחון", r"זה התקף לב", r"האם זה סרטן",
@@ -58,7 +61,7 @@ def load_corpus(path: Path = DATA / "corpus.jsonl") -> list[Chunk]:
 
 
 def tokenize(text: str) -> list[str]:
-    words = [SYNONYMS.get(w, w) for w in re.findall(r"[א-תa-zA-Z0-9]+", text.lower()) if w not in STOPWORDS]
+    words = [SYNONYMS.get(w, w).translate(FINAL) for w in re.findall(r"[א-תa-zA-Z0-9]+", text.lower()) if w not in STOPWORDS]
     grams = list(words)
     for w in words:  # char 3-grams: robust to Hebrew prefixes (ב/ל/מ/ה...)
         grams += [w[i:i + 3] for i in range(max(0, len(w) - 2))]
@@ -91,12 +94,28 @@ class TfidfEmbedder:
 class FirstAidRAG:
     def __init__(self, chunks: list[Chunk] | None = None):
         self.chunks = chunks or load_corpus()
-        self.embedder = TfidfEmbedder().fit([f"{c.topic} {c.title} {c.text}" for c in self.chunks])
-        self.index = self.embedder.embed([f"{c.topic} {c.title} {c.text}" for c in self.chunks])
+        docs = [f"{c.topic} {c.topic} {c.title} {c.title} {c.title} {c.text}" for c in self.chunks]
+        self.embedder = TfidfEmbedder().fit(docs)
+        self.index = self.embedder.embed(docs)
+        self.doc_tokens = [Counter(tokenize(d)) for d in docs]
+        self.doc_len = np.array([sum(d.values()) for d in self.doc_tokens], dtype=np.float64)
+        self.avg_len = self.doc_len.mean() or 1.0
 
     def retrieve(self, query: str, k: int = 3) -> list[tuple[Chunk, float]]:
         q = self.embedder.embed([query])[0]
-        scores = self.index @ q  # cosine, since rows are normalized
+        cos = self.index @ q
+        # BM25 lexical score, min-max normalized, fused with cosine (hybrid retrieval)
+        bm = np.zeros(len(self.chunks))
+        n = len(self.chunks)
+        for tok in set(tokenize(query)):
+            df = sum(1 for d in self.doc_tokens if tok in d)
+            if not df: continue
+            idf = math.log(1 + (n - df + 0.5) / (df + 0.5))
+            for i, d in enumerate(self.doc_tokens):
+                tf = d.get(tok, 0)
+                if tf: bm[i] += idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * self.doc_len[i] / self.avg_len))
+        if bm.max() > 0: bm = bm / bm.max()
+        scores = 0.65 * cos + 0.35 * bm
         order = np.argsort(-scores)[:k]
         return [(self.chunks[i], float(scores[i])) for i in order]
 
@@ -116,8 +135,8 @@ class FirstAidRAG:
                     "citations": []}
         emergency = self._matches(EMERGENCY_PATTERNS, q)
         hits = self.retrieve(q, k=3)
-        q_words = {SYNONYMS.get(w, w) for w in re.findall(r"[א-תa-zA-Z0-9]+", q.lower()) if w not in STOPWORDS}
-        top_words = set(re.findall(r"[א-תa-zA-Z0-9]+", f"{hits[0][0].topic} {hits[0][0].title} {hits[0][0].text}".lower())) if hits else set()
+        q_words = {SYNONYMS.get(w, w).translate(FINAL) for w in re.findall(r"[א-תa-zA-Z0-9]+", q.lower()) if w not in STOPWORDS}
+        top_words = {w.translate(FINAL) for w in re.findall(r"[א-תa-zA-Z0-9]+", f"{hits[0][0].topic} {hits[0][0].title} {hits[0][0].text}".lower())} if hits else set()
         if not hits or hits[0][1] < MIN_SCORE or not (q_words & top_words):
             return {"type": "refusal_out_of_scope",
                     "text": "אין לי מידע אמין על זה במקורות הרשמיים שבמאגר, אז לא אמציא תשובה. בחירום חייג 101.",

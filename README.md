@@ -20,12 +20,14 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   "not in my sources" refusal instead of a guess.
 - **Offline embeddings:** TF-IDF over word + character n-grams (NumPy only).
   Character n-grams help Hebrew morphology; a small synonym map handles
-  forms like התעלפה→עילפון. Cosine search over normalized vectors is the same
-  math as FAISS `IndexFlatIP`; `sentence-transformers` / Chroma / FAISS are
+  forms like התעלפה→עילפון. Hybrid retrieval: TF-IDF cosine (0.65) fused with BM25 (0.35),
+  title/topic field weighting, Hebrew final-letter normalization and an
+  expanded synonym map. Cosine over normalized vectors is the same math
+  as FAISS `IndexFlatIP`; `sentence-transformers` / Chroma / FAISS are
   listed as optional production backends in `requirements.txt`.
 
 ## Corpus & sources
-34 short paraphrased chunks in `data/corpus.jsonl` covering bleeding, burns, fractures, electrocution, CPR (adult/child), AED, choking (adult/infant), recovery position, stroke, seizure, anaphylaxis, snake/scorpion/bee, animal bites, nosebleed, sprain, head injury, poisoning, hypothermia, dehydration, eye injury, knocked-out tooth, asthma, low blood sugar, fainting, cardiac warning signs, anxiety, drowning, heat stroke/exhaustion, and calling 101, each citing its
+106 short paraphrased chunks in `data/corpus.jsonl` covering bleeding, burns, fractures, electrocution, CPR (adult/child), AED, choking (adult/infant), recovery position, stroke, seizure, anaphylaxis, snake/scorpion/bee, animal bites, nosebleed, sprain, head injury, poisoning, hypothermia, dehydration, eye injury, knocked-out tooth, asthma, low blood sugar, fainting, cardiac warning signs, anxiety, drowning, heat stroke/exhaustion, and calling 101, each citing its
 official source: Home Front Command (oref.org.il), MDA (mdais.org), and the
 Ministry of Health (health.gov.il). No long copyrighted text is copied.
 
@@ -35,17 +37,20 @@ pip install -r requirements.txt
 python app.py "איך עוצרים דימום חזק מהיד?"
 python app.py            # interactive
 python evaluate.py       # metrics -> evaluation_results.json
+python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 ```
 
-## Evaluation (38 questions, `data/eval.jsonl`)
+![Web chat preview](web/preview.png)
+
+## Evaluation (100 questions, `data/eval.jsonl`)
 | Metric | Score |
 |---|---|
-| Hit@1 / Hit@3 / MRR (34 retrieval questions) | 0.971 / 1.00 / 0.985 |
+| Hit@1 / Hit@3 / MRR (88 retrieval questions) | 0.989 / 0.989 / 0.989 |
 | Citation rate | 1.00 |
 | Refusal accuracy (diagnosis, dosage, out-of-scope) | 1.00 |
 | Emergency → 101 recall | 1.00 |
 
-Honest caveat: this is a small, hand-written eval set for a 34-chunk corpus,
+Honest caveat: this is a template-generated eval set (questions built from chunk titles) for a 106-chunk corpus,
 and the synonym/score threshold were tuned against it — so treat these as a
 sanity check, not a benchmark. The interesting failures found while building:
 "מזג האוויר" (weather) initially matched "נתיב אוויר" (airway) via char
@@ -56,4 +61,5 @@ and a held-out eval set written by someone else.
 ## Layout
 - `src/rag.py` — embedder, vector index, guardrails, grounded answering
 - `app.py` — CLI demo · `evaluate.py` — metrics · `tests/test_rag.py`
+- `web/` — Hebrew RTL chat UI (`server.py`, stdlib only, + `index.html`, `preview.png`)
 - `data/corpus.jsonl`, `data/eval.jsonl`
