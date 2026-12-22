@@ -47,13 +47,14 @@ main{min-width:0}
 .emergency{background:#fff3f4;border:1px solid #f3cdd3;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-weight:700}
 .emergency a{font-weight:900}
 .meta{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
-.bar{height:8px;background:#eef2f8;border-radius:99px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--red)}
 .video{margin-top:14px;background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;gap:14px;align-items:center}
 .play{width:52px;height:52px;flex:none;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:20px;text-decoration:none}
 .video p{margin:2px 0;color:var(--muted);font-size:14px;line-height:1.55}
-.related{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;cursor:pointer;font-size:14px}
-.copy{margin-top:10px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;cursor:pointer}
+.answer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.answer-head h3{flex:1}
+.copy{flex:none;width:38px;height:38px;border:1px solid var(--line);background:#fff;border-radius:10px;cursor:pointer;display:grid;place-items:center;color:var(--navy);padding:0}
+.copy:hover{border-color:var(--red);color:var(--red-d)}
+.copy svg{width:19px;height:19px}
+.copy.copied{color:#15803d;border-color:#15803d}
 .composer{position:sticky;bottom:14px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px;display:flex;gap:10px;box-shadow:0 10px 30px rgba(16,42,76,.14)}
 #q{flex:1;border:0;outline:0;font-size:17px;padding:10px;resize:none;font-family:inherit}
 #send{background:var(--red);color:#fff;border:0;border-radius:14px;padding:0 26px;font-size:17px;font-weight:800;cursor:pointer}
@@ -144,8 +145,8 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:8px 20px 30px
     <ol>
       <li>בדיקת בטיחות של השאלה: חירום, אבחון או מינון.</li>
       <li>חיפוש במאגר 106 הנושאים ודירוג ההתאמה לכל נושא.</li>
-      <li>הצגת הנושא המתאים ביותר כהנחיות, עם ציון אחוז ההתאמה למאגר.</li>
-      <li>ציון המקור הרשמי וקישור אליו, לצד נושאים קשורים והדגמת וידאו מתאימה.</li>
+      <li>הצגת הנושא המתאים ביותר כהנחיות.</li>
+      <li>ציון המקור הרשמי וקישור אליו, לצד הדגמת וידאו מתאימה.</li>
       <li>אם לא נמצאה התאמה מספקת, המערכת מודיעה שאין במאגר מידע בנושא ואינה ממציאה תשובה.</li>
     </ol>
     <h3>בדיקת איכות ומגבלות</h3>
@@ -198,21 +199,16 @@ function answer(q){
     return addBot(`<h3>הנושא אינו במאגר</h3><p>לא נמצא במאגר מידע רשמי המתאים לשאלה, ולכן לא תוצג תשובה משוערת. במצב חירום יש לחייג <a href="tel:101">101</a>.</p>`);
   const emerg=EMERG.some(r=>r.test(q));
   const steps=top.c.text.split(/(?<=[.!?])\s+/).filter(Boolean);
-  const pct=Math.min(100,Math.round(top.score*100));
   const d=addBot(`
     ${emerg?`<div class="emergency">מצב חירום: יש לחייג מיד <a href="tel:101">101</a> ולפעול לפי הנחיות המוקד.</div>`:""}
-    <h3>${esc(top.c.title)}</h3>
+    <div class="answer-head"><h3>${esc(top.c.title)}</h3><button class="copy" type="button" aria-label="העתקת ההנחיות" title="העתקה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
     <ol>${steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol>
     <div class="video"><a class="play" href="${COURSE}" target="_blank" rel="noopener" aria-label="צפייה בהדרכת וידאו">▶</a>
       <div><b>הדרכת וידאו רשמית — ${esc(top.c.topic)}</b>
       <p>סרטוני הדגמה בקורס העזרה הראשונה של משרד הבריאות ומד״א בקמפוס IL. ללא תשלום · כתוביות בעברית · בקצב אישי.</p>
       <a href="${COURSE}" target="_blank" rel="noopener">לצפייה בקורס</a></div></div>
-    <div class="meta"><span>מקור: <a href="${esc(top.c.source_url)}" target="_blank" rel="noopener">${esc(top.c.source_name)}</a></span><span>התאמה למאגר: ${pct}%</span></div>
-    <div class="bar"><i style="width:${pct}%"></i></div>
-    <button class="copy" type="button">העתקת ההנחיות</button>
-    <div class="related">${hits.slice(1).map(h=>`<button class="chip" type="button" data-q="${esc(h.c.title)}">${esc(h.c.title)}</button>`).join("")}</div>`);
-  d.querySelector(".copy").onclick=e=>{navigator.clipboard&&navigator.clipboard.writeText(`${top.c.title}\n${top.c.text}\nמקור: ${top.c.source_name} — ${top.c.source_url}`);e.target.textContent="הועתק ✓"};
-  d.querySelectorAll(".chip").forEach(b=>b.onclick=()=>answer(b.dataset.q));
+    <div class="meta"><span>מקור: <a href="${esc(top.c.source_url)}" target="_blank" rel="noopener">${esc(top.c.source_name)}</a></span></div>`);
+  d.querySelector(".copy").onclick=e=>{const b=e.currentTarget;navigator.clipboard&&navigator.clipboard.writeText(`${top.c.title}\n${top.c.text}\nמקור: ${top.c.source_name} — ${top.c.source_url}`);b.classList.add("copied");b.title="הועתק";b.setAttribute("aria-label","הועתק");setTimeout(()=>{b.classList.remove("copied");b.title="העתקה";b.setAttribute("aria-label","העתקת ההנחיות")},1800)};
 }
 const ICONS={
 drop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.7 6.7 8.5a7.5 7.5 0 1 0 10.6 0Z"/></svg>',
