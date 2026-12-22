@@ -2,7 +2,7 @@
 
 **מדריך למע״ר המתחיל:** a beginner medic guide — because anyone can be a first responder.
 
-**Live demo:** https://matanshabo9.github.io/first-aid-rag-hebrew/
+**Live demo:** https://matanshabo9.github.io/ezrarhishona/
 
 A retrieval-augmented chatbot that answers first-aid questions **only** from a
 small corpus of official Israeli sources, with a citation in every answer.
