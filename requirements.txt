@@ -1,0 +1,4 @@
+numpy>=1.26
+# Optional, not required for the offline demo:
+# sentence-transformers  # multilingual embeddings backend
+# faiss-cpu / chromadb   # production vector store
