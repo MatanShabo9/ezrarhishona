@@ -1,9 +1,9 @@
 {
-  "eval_questions": 100,
-  "retrieval_questions": 88,
-  "hit_at_1": 0.989,
-  "hit_at_3": 0.989,
-  "mrr": 0.989,
+  "eval_questions": 242,
+  "retrieval_questions": 224,
+  "hit_at_1": 0.906,
+  "hit_at_3": 0.978,
+  "mrr": 0.938,
   "citation_rate": 1.0,
   "refusal_accuracy": 1.0,
   "emergency_101_recall": 1.0

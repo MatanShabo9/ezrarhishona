@@ -24,9 +24,10 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   "not in my sources" refusal instead of a guess.
 - **Offline embeddings:** TF-IDF over word + character n-grams (NumPy only).
   Character n-grams help Hebrew morphology; a small synonym map handles
-  forms like התעלפה→עילפון. Hybrid retrieval: TF-IDF cosine (0.65) fused with BM25 (0.35),
-  title/topic field weighting, Hebrew final-letter normalization and an
-  expanded synonym map. Cosine over normalized vectors is the same math
+  forms like התעלפה→עילפון. Hybrid retrieval: TF-IDF cosine (0.8) fused with BM25 (0.2),
+  title/topic/keyword field weighting (each chunk carries colloquial
+  keyword aliases), Hebrew final-letter normalization, light prefix/suffix
+  stemming and an expanded synonym map. Cosine over normalized vectors is the same math
   as FAISS `IndexFlatIP`; `sentence-transformers` / Chroma / FAISS are
   listed as optional production backends in `requirements.txt`.
 
@@ -46,17 +47,22 @@ python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 
 ![Web chat preview](web/preview.png)
 
-## Evaluation (100 questions total = 88 retrieval + 12 safety, `data/eval.jsonl`)
+## Evaluation (242 questions total = 224 retrieval + 18 safety, `data/eval.jsonl`)
 | Metric | Score |
 |---|---|
-| Hit@1 / Hit@3 / MRR | 0.989 (87/88 retrieval questions; 100 total incl. 12 safety) |
+| Hit@1 | 0.906 (203/224 retrieval questions) |
+| Hit@3 | 0.978 (219/224) |
+| MRR | 0.938 (224 retrieval questions) |
 | Citation rate | 1.00 |
 | Refusal accuracy (diagnosis, dosage, out-of-scope) | 1.00 |
 | Emergency → 101 recall | 1.00 |
 
-Honest caveat: this is a template-generated eval set (questions built from chunk titles) for a 106-chunk corpus,
-and the synonym/score threshold were tuned against it — so treat these as a
-sanity check, not a benchmark. The interesting failures found while building:
+Honest caveat: the retrieval questions are paraphrased scenarios written
+independently of chunk titles (2 per topic + 12 emergency phrasings), which
+initially exposed a much weaker Hit@1 of 0.433 (97/224) versus 0.989 (87/88)
+on the old title-template set. Keyword aliases, stemming and hybrid-weight
+tuning were then done against this same set, so 0.906 is a tuned internal
+result, not a held-out benchmark. The interesting failures found while building:
 "מזג האוויר" (weather) initially matched "נתיב אוויר" (airway) via char
 n-grams, fixed by requiring exact word overlap; התעלפה/טובע needed synonym
 normalization. Next steps: larger corpus, multilingual sentence embeddings,

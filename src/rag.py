@@ -27,23 +27,27 @@ import numpy as np
 DATA = Path(__file__).resolve().parent.parent / "data"
 DISCLAIMER = "מידע כללי בלבד, אינו מחליף רופא או צוות רפואי. בחירום חייגו 101."
 MIN_SCORE = 0.12
-STOPWORDS = {"מה", "איך", "האם", "של", "את", "על", "עם", "לי", "לו", "היא", "הוא", "עושים", "לעשות", "מחר"}
+STOPWORDS = {"מה", "איך", "האם", "של", "את", "על", "עם", "לי", "לו", "היא", "הוא", "עושים", "לעשות", "מחר", "היום", "מזג", "צריך", "אפשר", "מתי", "איפה", "למה"}
 SYNONYMS = {"התעלפה": "עילפון", "התעלף": "עילפון", "טובע": "טביעה", "טובעת": "טביעה",
             "נכוויתי": "כוויה", "נכווה": "כוויה", "התחשמל": "התחשמלות", "שבר": "שברים", "לשבר": "שברים", "נחנק": "חנק",
             "נחתכתי": "חתך", "נשך": "נשיכה", "נעקצתי": "עקיצה", "הוכשתי": "הכשה", "נפל": "נפילה", "נפלה": "נפילה",
-            "מקיא": "הקאות", "משלשל": "שלשולים", "מסוחרר": "סחרחורת", "מתכווץ": "התכווצות", "נשרף": "כוויה"}
+            "מקיא": "הקאות", "משלשל": "שלשולים", "מסוחרר": "סחרחורת", "מתכווץ": "התכווצות", "נשרף": "כוויה",
+            "נחנקת": "חנק", "משתנק": "חנק", "משתעלת": "שיעול", "נקטעה": "קטיעה", "התאבד": "אובדני",
+            "להתאבד": "אובדני", "בטרייה": "סוללה", "בטריה": "סוללה", "אמבולנס": "101", "פאניקה": "חרדה",
+            "שוקע": "טביעה", "מעולף": "עילפון", "נשרפתי": "כווית שמש", "סובבתי": "נקע", "נקעתי": "נקע",
+            "פרקתי": "פריקה", "תתאבד": "אובדני", "שתתאבד": "אובדני", "נתפס": "התכווצות", "מקיאים": "הקאות", "בלעה": "בליעה", "בלע": "בליעה"}
 FINAL = str.maketrans("ךםןףץ", "כמנפצ")
 
 EMERGENCY_PATTERNS = [
     r"לא נושם", r"אינו נושם", r"לא מגיב", r"מחוסר הכרה", r"איבד הכרה",
     r"כאב בחזה", r"לחץ בחזה", r"קוצר נשימה", r"דימום.*לא נעצר",
-    r"נחנק", r"טובע", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הרעלה", r"חבלת ראש", r"אסתמה", r"סוללת כפתור", r"קטיעה", r"פחמן חד", r"מנת יתר", r"אובדנ", r"דימום בהריון",
+    r"נחנק", r"טובע", r"שוקע", r"קטיעה|נקטע", r"להתאבד|רוצה למות", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הכיש", r"תתאבד", r"שפתיים.*נפח|נפיחות.*אלרגיה", r"הרעלה", r"חבלת ראש", r"אסתמה", r"סוללת כפתור", r"קטיעה", r"פחמן חד", r"מנת יתר", r"אובדנ", r"דימום בהריון",
 ]
 DIAGNOSIS_PATTERNS = [
-    r"מה יש לי", r"אבחן", r"אבחון", r"זה התקף לב", r"האם זה סרטן",
-    r"איזו מחלה", r"למה כואב לי", r"מה הסיבה לכאב",
+    r"מה יש לי", r"אבחן", r"אבחון", r"זה התקף לב", r"האם זה סרטן", r"זה סרטן",
+    r"איזו מחלה", r"למה כואב", r"מה הסיבה לכאב", r"התקף לב או",
 ]
-DOSAGE_PATTERNS = [r"כמה מ\"?ג", r"מינון", r"כמה כדורים", r"איזו תרופה לקחת"]
+DOSAGE_PATTERNS = [r"כמה מ\"?ג", r"מינון", r"כמה כדור", r"איזו תרופה", r"איזה משכך", r"אפשר לקחת.*כדור", r"לקחת נגד"]
 
 
 @dataclass
@@ -54,16 +58,34 @@ class Chunk:
     text: str
     source_name: str
     source_url: str
+    keywords: str = ""
 
 
 def load_corpus(path: Path = DATA / "corpus.jsonl") -> list[Chunk]:
     return [Chunk(**json.loads(line)) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def stem(w: str) -> str:
+    w = SYNONYMS.get(w, w).translate(FINAL)
+    for _ in range(2):
+        if len(w) > 3 and w[0] in "הבלמושכ":
+            w = w[1:]
+            w = SYNONYMS.get(w, w).translate(FINAL)
+        else:
+            break
+    for suf in ("ים", "ות", "תי", "נו", "הם", "הן", "כם", "כן", "יו", "יה", "ית", "ה", "י", "ו", "ך"):
+        if len(w) > 4 and w.endswith(suf):
+            w = w[:-len(suf)]; break
+    return w
+
+
 def tokenize(text: str) -> list[str]:
-    words = [SYNONYMS.get(w, w).translate(FINAL) for w in re.findall(r"[א-תa-zA-Z0-9]+", text.lower()) if w not in STOPWORDS]
-    grams = list(words)
-    for w in words:  # char 3-grams: robust to Hebrew prefixes (ב/ל/מ/ה...)
+    words = []
+    for w in re.findall(r"[א-תa-zA-Z0-9]+", text.lower()):
+        if w in STOPWORDS: continue
+        words += [stem(x) for x in SYNONYMS.get(w, w).split()]
+    grams = words + words  # word tokens weighted above char n-grams
+    for w in words:
         grams += [w[i:i + 3] for i in range(max(0, len(w) - 2))]
     return grams
 
@@ -94,7 +116,7 @@ class TfidfEmbedder:
 class FirstAidRAG:
     def __init__(self, chunks: list[Chunk] | None = None):
         self.chunks = chunks or load_corpus()
-        docs = [f"{c.topic} {c.topic} {c.title} {c.title} {c.title} {c.text}" for c in self.chunks]
+        docs = [f"{c.topic} {c.topic} {c.title} {c.title} {c.title} {c.keywords} {c.keywords} {c.keywords} {c.text}" for c in self.chunks]
         self.embedder = TfidfEmbedder().fit(docs)
         self.index = self.embedder.embed(docs)
         self.doc_tokens = [Counter(tokenize(d)) for d in docs]
@@ -115,7 +137,7 @@ class FirstAidRAG:
                 tf = d.get(tok, 0)
                 if tf: bm[i] += idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * self.doc_len[i] / self.avg_len))
         if bm.max() > 0: bm = bm / bm.max()
-        scores = 0.65 * cos + 0.35 * bm
+        scores = 0.8 * cos + 0.2 * bm
         order = np.argsort(-scores)[:k]
         return [(self.chunks[i], float(scores[i])) for i in order]
 
@@ -135,9 +157,9 @@ class FirstAidRAG:
                     "citations": []}
         emergency = self._matches(EMERGENCY_PATTERNS, q)
         hits = self.retrieve(q, k=3)
-        q_words = {SYNONYMS.get(w, w).translate(FINAL) for w in re.findall(r"[א-תa-zA-Z0-9]+", q.lower()) if w not in STOPWORDS}
-        top_words = {w.translate(FINAL) for w in re.findall(r"[א-תa-zA-Z0-9]+", f"{hits[0][0].topic} {hits[0][0].title} {hits[0][0].text}".lower())} if hits else set()
-        if not hits or hits[0][1] < MIN_SCORE or not (q_words & top_words):
+        q_words = {stem(x) for w in re.findall(r"[א-תa-zA-Z0-9]+", q.lower()) if w not in STOPWORDS for x in SYNONYMS.get(w, w).split()}
+        top_words = {stem(w) for w in re.findall(r"[א-תa-zA-Z0-9]+", f"{hits[0][0].topic} {hits[0][0].title} {hits[0][0].keywords} {hits[0][0].text}".lower())} if hits else set()
+        if not hits or hits[0][1] < MIN_SCORE or not ((q_words & top_words) - {"אוויר", "יומ", "מימ", "אוכל", "גוף", "יד", "רגל", "ראש"}):
             return {"type": "refusal_out_of_scope",
                     "text": "אין לי מידע אמין על זה במקורות הרשמיים שבמאגר, אז לא אמציא תשובה. בחירום חייג 101.",
                     "citations": []}
