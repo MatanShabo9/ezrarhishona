@@ -1,4 +1,4 @@
 numpy>=1.26
 # Optional, not required for the offline demo:
-# sentence-transformers  # multilingual embeddings backend
+# sentence-transformers  # or: fastembed (ONNX, same model) — src/embeddings.py
 # faiss-cpu / chromadb   # production vector store

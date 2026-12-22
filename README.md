@@ -17,8 +17,9 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   The answer is the retrieved chunk (our own short paraphrase of official
   guidance) + its source URL, so the system cannot invent medical advice.
   This is Retrieval-Based QA / information retrieval with RAG-style retrieval
-  only. `build_llm_prompt()` in `src/rag.py` is only a demonstration of how an
-  LLM could be grounded on the same chunks; it is not used to generate answers.
+  only. `src/grounded.py` adds optional grounded generation (strict source-only
+  prompt, citation enforcement: answer rejected unless the source URL appears
+  verbatim), disabled unless `OPENAI_API_KEY` is set; the site never uses it.
 - **Safety before retrieval:** emergency keywords → 101 first; diagnosis and
   dosage requests → refusal; low retrieval score / no exact word overlap →
   "not in my sources" refusal instead of a guess.
@@ -67,11 +68,16 @@ tuning were then done against this same set, so 0.996 is a tuned internal
 result, not a held-out benchmark. The interesting failures found while building:
 "מזג האוויר" (weather) initially matched "נתיב אוויר" (airway) via char
 n-grams, fixed by requiring exact word overlap; התעלפה/טובע needed synonym
-normalization. Next steps: larger corpus, multilingual sentence embeddings,
-and a held-out eval set written by someone else.
+normalization. Multilingual sentence embeddings were then implemented and measured
+(`src/embeddings.py`, paraphrase-multilingual-MiniLM-L12-v2 via
+sentence-transformers/fastembed, `evaluate_embeddings.py`): embeddings alone
+Hit@1 119/224 (0.531), Hit@3 0.741 — weaker than the tuned hybrid on this
+Hebrew set; fusion at weight 0.1-0.2 keeps 223/224, higher weights hurt.
+Embeddings therefore stay an optional Python path; the static site keeps the
+hybrid engine. Next steps: larger corpus and a held-out eval set.
 
 ## Layout
-- `src/rag.py` — embedder, vector index, guardrails, grounded answering
+- `src/rag.py` — hybrid retrieval, guardrails · `src/embeddings.py` — optional semantic embeddings · `src/grounded.py` — optional grounded LLM (API-key gated)
 - `app.py` — CLI demo · `evaluate.py` — metrics · `tests/test_rag.py`
 - `web/` — Hebrew RTL chat UI (`server.py`, stdlib only, + `index.html`, `preview.png`)
 - `data/corpus.jsonl`, `data/eval.jsonl`
