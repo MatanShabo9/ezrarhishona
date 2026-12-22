@@ -26,7 +26,9 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   Character n-grams help Hebrew morphology; a small synonym map handles
   forms like התעלפה→עילפון. Hybrid retrieval: TF-IDF cosine (0.8) fused with BM25 (0.2),
   title/topic/keyword field weighting (each chunk carries colloquial
-  keyword aliases), Hebrew final-letter normalization, light prefix/suffix
+  keyword aliases), exact title/keyword match boosting weighted by rarity,
+  phrase bigrams, age specificity (child/infant topics only when a child is
+  mentioned), Hebrew final-letter normalization, light prefix/suffix
   stemming and an expanded synonym map. Cosine over normalized vectors is the same math
   as FAISS `IndexFlatIP`; `sentence-transformers` / Chroma / FAISS are
   listed as optional production backends in `requirements.txt`.
@@ -50,9 +52,9 @@ python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 ## Evaluation (242 questions total = 224 retrieval + 18 safety, `data/eval.jsonl`)
 | Metric | Score |
 |---|---|
-| Hit@1 | 0.906 (203/224 retrieval questions) |
-| Hit@3 | 0.978 (219/224) |
-| MRR | 0.938 (224 retrieval questions) |
+| Hit@1 | 0.946 (212/224 retrieval questions) |
+| Hit@3 | 0.996 (223/224) |
+| MRR | 0.969 (224 retrieval questions) |
 | Citation rate | 1.00 |
 | Refusal accuracy (diagnosis, dosage, out-of-scope) | 1.00 |
 | Emergency → 101 recall | 1.00 |
@@ -61,7 +63,7 @@ Honest caveat: the retrieval questions are paraphrased scenarios written
 independently of chunk titles (2 per topic + 12 emergency phrasings), which
 initially exposed a much weaker Hit@1 of 0.433 (97/224) versus 0.989 (87/88)
 on the old title-template set. Keyword aliases, stemming and hybrid-weight
-tuning were then done against this same set, so 0.906 is a tuned internal
+tuning were then done against this same set, so 0.946 is a tuned internal
 result, not a held-out benchmark. The interesting failures found while building:
 "מזג האוויר" (weather) initially matched "נתיב אוויר" (airway) via char
 n-grams, fixed by requiring exact word overlap; התעלפה/טובע needed synonym

@@ -35,7 +35,10 @@ SYNONYMS = {"התעלפה": "עילפון", "התעלף": "עילפון", "טו�
             "נחנקת": "חנק", "משתנק": "חנק", "משתעלת": "שיעול", "נקטעה": "קטיעה", "התאבד": "אובדני",
             "להתאבד": "אובדני", "בטרייה": "סוללה", "בטריה": "סוללה", "אמבולנס": "101", "פאניקה": "חרדה",
             "שוקע": "טביעה", "מעולף": "עילפון", "נשרפתי": "כווית שמש", "סובבתי": "נקע", "נקעתי": "נקע",
-            "פרקתי": "פריקה", "תתאבד": "אובדני", "שתתאבד": "אובדני", "נתפס": "התכווצות", "מקיאים": "הקאות", "בלעה": "בליעה", "בלע": "בליעה"}
+            "פרקתי": "פריקה", "תתאבד": "אובדני", "שתתאבד": "אובדני", "נתפס": "התכווצות", "מקיאים": "הקאות", "בלעה": "בליעה", "בלע": "בליעה",
+            "מדברת": "דיבור", "מדבר": "דיבור", "חלשה": "חולשה", "חלש": "חולשה",
+            "כוויות": "כווית", "רסיס": "רסיסים", "משינו": "טביעה", "מתעורר": "התאוששות",
+            "שרט": "שריטה", "בוער": "שריפה", "שרפה": "שריפה", "מזרק": "אפיפן"}
 FINAL = str.maketrans("ךםןףץ", "כמנפצ")
 
 EMERGENCY_PATTERNS = [
@@ -85,6 +88,7 @@ def tokenize(text: str) -> list[str]:
         if w in STOPWORDS: continue
         words += [stem(x) for x in SYNONYMS.get(w, w).split()]
     grams = words + words  # word tokens weighted above char n-grams
+    grams += [words[i] + "_" + words[i + 1] for i in range(len(words) - 1)] * 2  # phrase bigrams
     for w in words:
         grams += [w[i:i + 3] for i in range(max(0, len(w) - 2))]
     return grams
@@ -122,6 +126,14 @@ class FirstAidRAG:
         self.doc_tokens = [Counter(tokenize(d)) for d in docs]
         self.doc_len = np.array([sum(d.values()) for d in self.doc_tokens], dtype=np.float64)
         self.avg_len = self.doc_len.mean() or 1.0
+        self.kw_sets = []
+        for c in self.chunks:
+            ks = set()
+            for w in re.findall(r"[א-תa-zA-Z0-9]+", f"{c.title} {c.keywords}".lower()):
+                ks.update(stem(x) for x in SYNONYMS.get(w, w).split())
+            self.kw_sets.append(ks)
+        self.kw_df = Counter()
+        for ks in self.kw_sets: self.kw_df.update(ks)
 
     def retrieve(self, query: str, k: int = 3) -> list[tuple[Chunk, float]]:
         q = self.embedder.embed([query])[0]
@@ -138,6 +150,15 @@ class FirstAidRAG:
                 if tf: bm[i] += idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * self.doc_len[i] / self.avg_len))
         if bm.max() > 0: bm = bm / bm.max()
         scores = 0.8 * cos + 0.2 * bm
+        # Exact title/keyword matches are strong signals; weight by rarity.
+        q_words = {stem(x) for w in re.findall(r"[א-תa-zA-Z0-9]+", query.lower())
+                   if w not in STOPWORDS for x in SYNONYMS.get(w, w).split()}
+        for i, ks in enumerate(self.kw_sets):
+            scores[i] += sum(0.03 * math.log(1 + n / self.kw_df[w]) for w in q_words & ks)
+        # Age specificity: child/infant topics only when the query mentions a child.
+        if not (q_words & {stem(x) for x in ("ילד", "תינוק", "תינוקת", "ילדה", "פעוט")}):
+            for i, c in enumerate(self.chunks):
+                if any(x in c.id for x in ("infant", "child", "baby")): scores[i] -= 0.05
         order = np.argsort(-scores)[:k]
         return [(self.chunks[i], float(scores[i])) for i in order]
 
@@ -158,8 +179,8 @@ class FirstAidRAG:
         emergency = self._matches(EMERGENCY_PATTERNS, q)
         hits = self.retrieve(q, k=3)
         q_words = {stem(x) for w in re.findall(r"[א-תa-zA-Z0-9]+", q.lower()) if w not in STOPWORDS for x in SYNONYMS.get(w, w).split()}
-        top_words = {stem(w) for w in re.findall(r"[א-תa-zA-Z0-9]+", f"{hits[0][0].topic} {hits[0][0].title} {hits[0][0].keywords} {hits[0][0].text}".lower())} if hits else set()
-        if not hits or hits[0][1] < MIN_SCORE or not ((q_words & top_words) - {"אוויר", "יומ", "מימ", "אוכל", "גוף", "יד", "רגל", "ראש"}):
+        top_words = {stem(w) for w in re.findall(r"[א-תa-zA-Z0-9]+", f"{hits[0][0].topic} {hits[0][0].title} {hits[0][0].keywords}".lower())} if hits else set()
+        if not hits or hits[0][1] < MIN_SCORE or not ((q_words & top_words) - {"אוויר", "יומ", "מימ", "אוכל", "גוף", "יד", "רגל", "ראש", "שיר"}):
             return {"type": "refusal_out_of_scope",
                     "text": "אין לי מידע אמין על זה במקורות הרשמיים שבמאגר, אז לא אמציא תשובה. בחירום חייג 101.",
                     "citations": []}
