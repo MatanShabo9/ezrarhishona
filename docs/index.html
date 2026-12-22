@@ -67,7 +67,6 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:8px 20px 30px
   <div class="logo">+</div>
   <div><h1>כל אחד מע״ר</h1><p>מדריך עזרה ראשונה · הנחיות לטיפול ראשוני</p></div>
   <svg class="ecg" viewBox="0 0 300 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,17 60,17 75,17 85,4 95,30 105,17 160,17 175,17 185,4 195,30 205,17 300,17"/></svg>
-  <button id="menuBtn" type="button">כל הנושאים</button>
   <a class="call101" href="tel:101">101 ☎</a>
 </header>
 <div class="safety">במצב חירום יש לחייג מיד <b>101</b> ולפעול לפי הנחיות מוקד מד״א. המידע במדריך הוא מידע כללי בלבד ואינו מחליף הערכה או טיפול של צוות רפואי.</div>
@@ -177,7 +176,6 @@ function renderTopics(filter=""){
 }
 renderTopics();
 document.getElementById("topicSearch").oninput=e=>renderTopics(e.target.value.trim());
-document.getElementById("menuBtn").onclick=()=>document.getElementById("sidebar").classList.toggle("open");
 document.getElementById("form").onsubmit=e=>{e.preventDefault();const q=document.getElementById("q");answer(q.value);q.value=""};
 document.getElementById("q").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();document.getElementById("form").requestSubmit()}};
 </script>
