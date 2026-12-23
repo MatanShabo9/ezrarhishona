@@ -82,20 +82,61 @@ def _near(a: list[int], b: list[int], dist: int) -> bool:
     return any(abs(i - j) <= dist for i in a for j in b)
 
 
-def detect_distress(text: str) -> dict:
-    """Emergency/distress state from the words alone, before any retrieval."""
+_NUM_WORDS = {"אחד": 1, "אחת": 1, "שניים": 2, "שתיים": 2, "שלושה": 3, "שלוש": 3,
+              "ארבעה": 4, "ארבע": 4, "חמישה": 5, "חמש": 5, "שישה": 6, "שש": 6,
+              "שבעה": 7, "שבע": 7, "שמונה": 8, "תשעה": 9, "תשע": 9, "עשרה": 10,
+              "עשר": 10, "עשרים": 20, "שלושים": 30, "ארבעים": 40, "חמישים": 50,
+              "שישים": 60, "שבעים": 70, "שמונים": 80, "תשעים": 90, "מאה": 100}
+
+
+def _parse_age(text: str, toks: list[str]) -> str | None:
+    """Age group from a stated age: unit AND value decide, never the mere
+    presence of a digit. "בן 70" is an adult (years implied), "בת 8 חודשים"
+    is an infant, "בן 8" is a child. Explicit age words are the fallback."""
+    # Numeric age: בן/בת/גיל <number> [חודשים|שנים|שבועות|ימים]; no unit = years.
+    m = re.search(r"(?:בן|בת|גיל)\s+(\d+(?:\.\d+)?)\s*(חודשים|חודש|שנים|שנה|שבועות|שבוע|ימים|יום)?", text)
+    if m:
+        value, unit = float(m.group(1)), m.group(2)
+        if unit in {"חודשים", "חודש"}:
+            return "infant" if value < 12 else "child"
+        if unit in {"שבועות", "שבוע", "ימים", "יום"}:
+            return "infant"
+        return "infant" if value < 1 else "child" if value < 18 else "adult"
+    # Hebrew number words: בת שמונה חודשים / בן חמש (שנים) / בן שבעים.
+    m = re.search(r"(?:בן|בת|גיל)\s+(" + "|".join(sorted(_NUM_WORDS, key=len, reverse=True))
+                  + r")\s*(חודשים|חודש|שנים|שנה)?", text)
+    if m:
+        value, unit = _NUM_WORDS[m.group(1)], m.group(2)
+        if unit in {"חודשים", "חודש"}:
+            return "infant" if value < 12 else "child"
+        return "child" if value < 18 else "adult"
+    if re.search(r"(בן|בת) (חודש|חודשיים|שבוע|שבועיים)", text):
+        return "infant"
+    if re.search(r"(בן|בת) (שנה|שנתיים)", text):
+        return "child"
+    # Age words may carry a one-letter prefix: התינוק, לילדה, לתינוקת.
+    age_toks = set(toks) | {t[1:] for t in toks if len(t) > 2 and t[0] in "הלבמ"}
+    if age_toks & _INFANT:
+        return "infant"
+    if age_toks & _CHILD:
+        return "child"
+    if age_toks & _ADULT:
+        return "adult"
+    return None
+
+
+def _clause_breathing(text: str) -> tuple[bool, bool, bool]:
+    """(absent, unable, difficulty) for one clause. A normal-breathing
+    statement suppresses difficulty only inside its own clause, so
+    "יש לי קוצר נשימה אבל היא נושמת כרגיל" keeps the banner."""
     toks = _tokens(text)
     idx = lambda words: [i for i, t in enumerate(toks) if t in words]
     neg, ability = idx(_NEG), idx(_ABILITY)
     bverb, bnoun, air, intake = idx(_BREATH_VERB), idx(_BREATH_NOUN), idx(_AIR), idx(_INTAKE)
     breath = bverb + bnoun
-    # Negated difficulty / normal breathing suppresses breathing distress:
-    # "אין קושי בנשימה", "לא קשה לי לנשום", "נושמת כרגיל" (but not "לא נושמת כרגיל").
     normal = bool(re.search(r"(אין|בלי|ללא) (לי |לו |לה )?קושי", text)
                   or re.search(r"לא קשה (לי |לו |לה )?לנשום", text)
                   or re.search(r"(?<!לא )(נושם|נושמת|נושמים) (כרגיל|רגיל|בסדר)", text))
-    # Absent / abnormal breathing: negation next to a breathing verb, stopped
-    # breathing, or no breath at all. "לא נושם עמוק" is difficulty, not absent.
     absent = False
     for i in bverb:
         if toks[i] != "לנשום" and any(0 < i - j <= 3 for j in neg):
@@ -105,8 +146,6 @@ def detect_distress(text: str) -> dict:
         _near(idx({"הפסיק", "הפסיקה", "הפסיקו", "עצר", "עצרה"}), idx({"לנשום"}), 3)
         or _near(idx({"אין", "בלי", "ללא"}), bnoun, 2)
         or _near(bnoun, idx({"נעצרה", "נפסקה", "עצרה", "הפסיקה"}), 2))
-    # Negated ability + breathing/air-intake, modifiers allowed inside:
-    # לא [בכלל/ממש/כבר] מצליח [בכלל] לנשום / לא יכולה לקחת אוויר.
     neg_ability = [i for i in ability if any(0 < i - j <= 3 for j in neg)]
     unable = _near(neg_ability, breath, 5) or (
         _near(neg_ability, intake, 4) and _near(intake, air, 3))
@@ -118,28 +157,50 @@ def detect_distress(text: str) -> dict:
         or _near(idx({"אין", "חסר", "חסרה", "נגמר", "נגמרה"}), air, 3)
         or _near(idx({"לא"}), idx({"נכנס", "נכנסת"}), 2) and _near(idx({"נכנס", "נכנסת"}), air, 3)
         or bool(idx(_CHOKING)))
-    breathing = bool(absent or unable or difficulty)
     if normal and not absent:
-        breathing = False
-    # Positive ability statement with no negation/difficulty: not distress.
+        difficulty = False
+    return absent, bool(unable), bool(difficulty)
+
+
+def _negated_before(toks: list[str], words: set[str]) -> bool:
+    """True when every occurrence of `words` is negated just before it:
+    "אין לו אסתמה" / "בלי משאף" do not state the cause."""
+    hits = [i for i, t in enumerate(toks) if t in words]
+    if not hits:
+        return False
+    neg = [i for i, t in enumerate(toks) if t in _NEG]
+    return all(any(0 < i - j <= 3 for j in neg) for i in hits)
+
+
+def detect_distress(text: str) -> dict:
+    """Emergency/distress state from the words alone, before any retrieval."""
+    toks = _tokens(text)
+    idx = lambda words: [i for i, t in enumerate(toks) if t in words]
+    neg, ability = idx(_NEG), idx(_ABILITY)
+    # Breathing distress is judged clause by clause (אבל / punctuation):
+    # a normal statement about someone else never cancels stated distress.
+    clauses = [c for c in re.split(r"(?:^|\s)(?:אבל|אך)(?=\s|$)|[.;!?،,]", text) if c.strip()]
+    parts = [_clause_breathing(c) for c in clauses] or [(False, False, False)]
+    absent = any(p[0] for p in parts)
+    breathing = any(any(p) for p in parts)
+    normal = bool(re.search(r"(אין|בלי|ללא) (לי |לו |לה )?קושי", text)
+                  or re.search(r"לא קשה (לי |לו |לה )?לנשום", text)
+                  or re.search(r"(?<!לא )(נושם|נושמת|נושמים) (כרגיל|רגיל|בסדר)", text))
+    neg_ability = [i for i in ability if any(0 < i - j <= 3 for j in neg)]
+    bverb, bnoun, air, intake = idx(_BREATH_VERB), idx(_BREATH_NOUN), idx(_AIR), idx(_INTAKE)
     positive = bool(ability and not neg_ability and not breathing
-                    and (_near(ability, breath, 5)
+                    and (_near(ability, bverb + bnoun, 5)
                          or (_near(ability, intake, 4) and _near(intake, air, 3))))
     unconscious = bool(
         any(toks[i] in {"מגיב", "מגיבה", "מגיבים"} and any(0 < i - j <= 3 for j in neg)
             for i in range(len(toks)))
         or re.search(r"מחוסר(ת)? הכרה|איבד(ה)? (את )?ההכרה|התמוטט(ה)?", text)
         or _near(idx({"אין", "בלי", "ללא"}), idx({"דופק"}), 2))
-    # Age words may carry a one-letter prefix: התינוק, לילדה, לתינוקת.
-    age_toks = set(toks) | {t[1:] for t in toks if len(t) > 2 and t[0] in "הלבמ"}
-    age = None
-    if age_toks & _INFANT or re.search(r"(בן|בת) (חודש|חודשיים|שבוע|שבועיים|ימים)", text):
-        age = "infant"
-    elif age_toks & _CHILD or re.search(r"(בן|בת) (שלי|שנה|שנתיים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר|\d+)", text):
-        age = "child"
-    elif age_toks & _ADULT:
-        age = "adult"
+    age = _parse_age(text, toks)
+    # A negated cause is not a stated cause: "אין לו אסתמה" is no emergency.
     other = any(re.search(p, text) for p in OTHER_EMERGENCY_PATTERNS)
+    if "אסתמה" in toks and not _negated_before(toks, {"אסתמה"}):
+        other = True
     return {"emergency": bool(breathing or unconscious or other),
             "breathing": breathing, "absent": absent, "unconscious": unconscious,
             "age": age, "pregnant": bool(idx(_PREGNANT)),
@@ -148,7 +209,7 @@ def detect_distress(text: str) -> dict:
 
 OTHER_EMERGENCY_PATTERNS = [
     r"טובעת", r"התחשמלה", r"כאב בחזה", r"לחץ בחזה", r"דימום.*לא נעצר",
-    r"טובע", r"שוקע", r"קטיעה|נקטע", r"להתאבד|רוצה למות", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הכיש", r"תתאבד", r"שפתיים.*נפח|נפיחות.*אלרגיה", r"הרעלה", r"חבלת ראש", r"אסתמה", r"סוללת כפתור", r"פחמן חד", r"מנת יתר", r"אובדנ", r"דימום בהריון",
+    r"טובע", r"שוקע", r"קטיעה|נקטע", r"להתאבד|רוצה למות", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הכיש", r"תתאבד", r"שפתיים.*נפח|נפיחות.*אלרגיה", r"הרעלה", r"חבלת ראש", r"סוללת כפתור", r"פחמן חד", r"מנת יתר", r"אובדנ", r"דימום בהריון",
 ]
 DIAGNOSIS_PATTERNS = [
     r"מה יש לי", r"אבחן", r"אבחון", r"זה התקף לב", r"האם זה סרטן", r"זה סרטן",
@@ -317,13 +378,16 @@ class FirstAidRAG:
     def _specific_context(self, q: str, d: dict) -> str | None:
         """A specific card only when the question states its context (cause/age).
         Returns a corpus id, "generic" for stated-but-age-unknown choking, or None."""
-        toks = set(_tokens(q))
+        tok_list = _tokens(q)
+        toks = set(tok_list)
         if re.search(r"אלרגי|אנפילקסיס|אפיפן", q) or (
                 toks & {"בוטנים", "אגוזים", "בוטן"} and re.search(r"נפח|נפיחות|שפתיים", q)):
             return "allergy-1"
-        if "ספייסר" in q:
+        # A negated cause is not a stated cause ("אין לו אסתמה").
+        if "ספייסר" in q and not _negated_before(tok_list, {"ספייסר"}):
             return "asthma-spacer"
-        if toks & {"אסתמה", "משאף", "צפצופים", "צפצוף"}:
+        asthma_words = {"אסתמה", "משאף", "צפצופים", "צפצוף"}
+        if toks & asthma_words and not _negated_before(tok_list, asthma_words):
             return "asthma-1"
         if re.search(r"(חור|נדקר|פצע|דקירה).{0,12}בחזה|בחזה.{0,12}(חור|פצע)", q):
             return "chest-wound"
@@ -378,7 +442,10 @@ class FirstAidRAG:
         #    guesses age, responsiveness, or an unrelated topic here.
         if d["breathing"] or d["unconscious"]:
             generic = next(c for c in self.chunks if c.id == "breathing-difficulty")
-            specific = self._specific_context(q, d)
+            # Not breathing + unresponsive outranks every cause card:
+            # "תינוקת לא נושמת ולא מגיבה אבל יש לה אסתמה" is infant CPR,
+            # not an asthma-attack card.
+            specific = None if (d["unconscious"] and d["absent"]) else self._specific_context(q, d)
             if specific and specific != "generic":
                 card = next(c for c in self.chunks if c.id == specific)
                 return self._card_answer(card, emerg_prefix, hits=hits)

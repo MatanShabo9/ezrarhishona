@@ -65,6 +65,24 @@ CASES = [
     ("מישהו נחנק", True, "breathing-difficulty", "חנק במבוגר"),
     ("יש לי צפצופים וקשה לי לנשום, המשאף לא עוזר", True, "asthma-1", None),
     ("אחרי בוטנים השפתיים התנפחו וקשה לנשום", True, "allergy-1", None),
+    # --- age parsing: unit AND value decide (years vs months) ---
+    ("בן 70 לא נושם ולא מגיב", True, "cpr-1", "החייאה בילד"),
+    ("בן שבעים לא נושם ולא מגיב", True, "cpr-1", "החייאה בילד"),
+    ("בת 8 חודשים לא נושמת ולא מגיבה", True, "cpr-infant", None),
+    ("בת שמונה חודשים לא נושמת ולא מגיבה", True, "cpr-infant", None),
+    ("בן 8 לא נושם ולא מגיב", True, "cpr-child", None),
+    ("בן 17 לא נושם ולא מגיב", True, "cpr-child", None),
+    ("בת 18 לא נושמת ולא מגיבה", True, "cpr-1", None),
+    ("הבן שלי לא נושם ולא מגיב", True, "breathing-difficulty", "החייאה ב"),
+    # --- asthma: CPR priority + negation; stated asthma preserved ---
+    ("תינוקת לא נושמת ולא מגיבה אבל יש לה אסתמה", True, "cpr-infant", "אסתמה"),
+    ("הוא לא מצליח לנשום ואין לו אסתמה", True, "breathing-difficulty", "אסתמה"),
+    ("אין לו אסתמה", False, None, "מצב חירום"),
+    ("יש לה אסתמה וקשה לה לנשום", True, "asthma-1", None),
+    # --- normal statement in another clause never cancels distress ---
+    ("יש לי קוצר נשימה אבל היא נושמת כרגיל", True, "breathing-difficulty", None),
+    ("היא נושמת כרגיל אבל אני לא מצליח לנשום", True, "breathing-difficulty", None),
+    ("אין לי קושי בנשימה אבל יש לי קוצר נשימה", True, "breathing-difficulty", None),
     # --- banner survives refusal paths; non-emergency stays clean ---
     ("מה יש לי, אני לא מצליח לנשום", True, None, None),
     ("איך עוצרים דימום חזק?", False, "bleeding-1", "מצב חירום"),

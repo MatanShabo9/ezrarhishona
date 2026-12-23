@@ -153,7 +153,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:8px 20px 30px
       <li>אם לא נמצאה התאמה מספקת, המערכת מודיעה שאין במאגר מידע בנושא ואינה ממציאה תשובה.</li>
     </ol>
     <h3>בדיקת איכות ומגבלות</h3>
-    <p>המערכת נבדקה במבחן פנימי של 242 שאלות בסך הכול — 224 שאלות שליפה בניסוח חופשי (לא מכותרות הנושאים) ו־18 שאלות בטיחות (Hit@1 = 0.982 (98.2%), כלומר 220/224 שאלות שליפה; Hit@3 = 224/224). זהו מבחן בדיקה פנימי על שאלות שנכתבו לצורך הבדיקה וכווננו מולו, לא מדד חיצוני. המידע במדריך כללי בלבד, אינו מחליף הכשרה בעזרה ראשונה או טיפול של צוות רפואי, ובכל ספק יש לחייג 101.</p>
+    <p>המערכת נבדקה במבחן פנימי של 242 שאלות בסך הכול — 224 שאלות שליפה בניסוח חופשי (לא מכותרות הנושאים) ו־18 שאלות בטיחות (Hit@1 = 0.978 (97.8%), כלומר 219/224 שאלות שליפה; Hit@3 = 224/224). זהו מבחן בדיקה פנימי על שאלות שנכתבו לצורך הבדיקה וכווננו מולו, לא מדד חיצוני. המידע במדריך כללי בלבד, אינו מחליף הכשרה בעזרה ראשונה או טיפול של צוות רפואי, ובכל ספק יש לחייג 101.</p>
   </div>
 </dialog>
 <footer>130 נושאי עזרה ראשונה · מד״א · פיקוד העורף · משרד הבריאות<br>המידע כללי בלבד ואינו מחליף רופא או צוות רפואי. בחירום חייגו 101.<br><span style="font-size:12px">פותח על ידי מתן שבו | <a href="https://github.com/MatanShabo9/ezrarhishona" target="_blank" rel="noopener">GitHub — קוד הפרויקט</a> | <a href="https://www.linkedin.com/in/matan-shabo-54601a320/" target="_blank" rel="noopener">LinkedIn</a></span></footer>
@@ -218,47 +218,86 @@ const DIFFICULTY=new Set(["מתקשה","מתקשים","מתקשות","קשה","�
 const CHOKING=new Set(["נחנק","נחנקת","נחנקים","חנק","משתנק","משתנקת"]);
 const FUNC=new Set([...NEG,...ABILITY,...BVERB,...BNOUN,...AIR,...INTAKE,...DIFFICULTY,...CHOKING]);
 function dtoks(q){return (q.match(/[א-תa-zA-Z0-9]+/g)||[]).map(t=>t.length>2&&"וש".includes(t[0])&&FUNC.has(t.slice(1))?t.slice(1):t)}
-function detectDistress(q){
-  const toks=dtoks(q),idx=w=>toks.map((t,i)=>w.has(t)?i:-1).filter(i=>i>=0);
+const NUMWORDS={"אחד":1,"אחת":1,"שניים":2,"שתיים":2,"שלושה":3,"שלוש":3,"ארבעה":4,"ארבע":4,"חמישה":5,"חמש":5,"שישה":6,"שש":6,"שבעה":7,"שבע":7,"שמונה":8,"תשעה":9,"תשע":9,"עשרה":10,"עשר":10,"עשרים":20,"שלושים":30,"ארבעים":40,"חמישים":50,"שישים":60,"שבעים":70,"שמונים":80,"תשעים":90,"מאה":100};
+function parseAge(q,toks){
+  // Unit AND value decide: "בן 70"=adult (years implied), "בת 8 חודשים"=infant, "בן 8"=child.
+  let m=q.match(/(?:בן|בת|גיל)\s+(\d+(?:\.\d+)?)\s*(חודשים|חודש|שנים|שנה|שבועות|שבוע|ימים|יום)?/);
+  if(m){const v=parseFloat(m[1]),u=m[2];
+    if(u==="חודשים"||u==="חודש")return v<12?"infant":"child";
+    if(["שבועות","שבוע","ימים","יום"].includes(u))return"infant";
+    return v<1?"infant":v<18?"child":"adult"}
+  m=q.match(new RegExp("(?:בן|בת|גיל)\\s+("+Object.keys(NUMWORDS).sort((a,b)=>b.length-a.length).join("|")+")\\s*(חודשים|חודש|שנים|שנה)?"));
+  if(m){const v=NUMWORDS[m[1]],u=m[2];
+    if(u==="חודשים"||u==="חודש")return v<12?"infant":"child";
+    return v<18?"child":"adult"}
+  if(/(בן|בת) (חודש|חודשיים|שבוע|שבועיים)/.test(q))return"infant";
+  if(/(בן|בת) (שנה|שנתיים)/.test(q))return"child";
+  const ageToks=new Set([...toks,...toks.filter(t=>t.length>2&&"הלבמ".includes(t[0])).map(t=>t.slice(1))]);
+  if(["תינוק","תינוקת","תינוקות"].some(w=>ageToks.has(w)))return"infant";
+  if(["ילד","ילדה","פעוט","פעוטה","ילדים","קטין"].some(w=>ageToks.has(w)))return"child";
+  if(["מבוגר","מבוגרת","אדם","איש","אישה","גבר","בעלי","אשתי","אבא","אמא","סבא","סבתא","קשיש","קשישה","בחור","בחורה"].some(w=>ageToks.has(w)))return"adult";
+  return null;
+}
+function clauseBreathing(text){
+  // Normal breathing suppresses difficulty only inside its own clause, so
+  // "יש לי קוצר נשימה אבל היא נושמת כרגיל" keeps the banner.
+  const toks=dtoks(text),idx=w=>toks.map((t,i)=>w.has(t)?i:-1).filter(i=>i>=0);
   const near=(a,b,d)=>a.some(i=>b.some(j=>Math.abs(i-j)<=d));
   const neg=idx(NEG),ability=idx(ABILITY),bverb=idx(BVERB),bnoun=idx(BNOUN),air=idx(AIR),intake=idx(INTAKE);
   const breath=[...bverb,...bnoun];
-  const normal=/(אין|בלי|ללא) (לי |לו |לה )?קושי/.test(q)||/לא קשה (לי |לו |לה )?לנשום/.test(q)||/(?<!לא )(נושם|נושמת|נושמים) (כרגיל|רגיל|בסדר)/.test(q);
+  const normal=/(אין|בלי|ללא) (לי |לו |לה )?קושי/.test(text)||/לא קשה (לי |לו |לה )?לנשום/.test(text)||/(?<!לא )(נושם|נושמת|נושמים) (כרגיל|רגיל|בסדר)/.test(text);
   let absent=bverb.some(i=>toks[i]!=="לנשום"&&neg.some(j=>i-j>0&&i-j<=3)&&!(["עמוק","טוב","חופשי"].includes(toks[i+1])));
   absent=absent||near(idx(new Set(["הפסיק","הפסיקה","הפסיקו","עצר","עצרה"])),idx(new Set(["לנשום"])),3)
     ||near(idx(new Set(["אין","בלי","ללא"])),bnoun,2)
     ||near(bnoun,idx(new Set(["נעצרה","נפסקה","עצרה","הפסיקה"])),2);
   const negAbility=ability.filter(i=>neg.some(j=>i-j>0&&i-j<=3));
   const unable=near(negAbility,breath,5)||(near(negAbility,intake,4)&&near(intake,air,3));
-  const difficulty=near(idx(DIFFICULTY),breath,5)
+  let difficulty=near(idx(DIFFICULTY),breath,5)
     ||(near(idx(DIFFICULTY),intake,4)&&near(intake,air,3))
     ||near(idx(new Set(["קושי","קוצר"])),bnoun,3)
     ||near(bnoun,idx(new Set(["קשה","כבדה","מאומצת","שטחית","מהירה"])),2)
     ||near(idx(new Set(["אין","חסר","חסרה","נגמר","נגמרה"])),air,3)
     ||(near(idx(new Set(["לא"])),idx(new Set(["נכנס","נכנסת"])),2)&&near(idx(new Set(["נכנס","נכנסת"])),air,3))
     ||idx(CHOKING).length>0;
-  let breathing=absent||unable||difficulty;
-  if(normal&&!absent)breathing=false;
-  const positive=ability.length>0&&!negAbility.length&&!breathing&&(near(ability,breath,5)||(near(ability,intake,4)&&near(intake,air,3)));
+  if(normal&&!absent)difficulty=false;
+  return[absent,unable,difficulty];
+}
+function negatedBefore(toks,words){
+  // Every occurrence negated just before it: "אין לו אסתמה" states no cause.
+  const hits=toks.map((t,i)=>words.has(t)?i:-1).filter(i=>i>=0);
+  if(!hits.length)return false;
+  const neg=toks.map((t,i)=>NEG.has(t)?i:-1).filter(i=>i>=0);
+  return hits.every(i=>neg.some(j=>i-j>0&&i-j<=3));
+}
+function detectDistress(q){
+  const toks=dtoks(q),idx=w=>toks.map((t,i)=>w.has(t)?i:-1).filter(i=>i>=0);
+  const near=(a,b,d)=>a.some(i=>b.some(j=>Math.abs(i-j)<=d));
+  const neg=idx(NEG),ability=idx(ABILITY),bverb=idx(BVERB),bnoun=idx(BNOUN),air=idx(AIR),intake=idx(INTAKE);
+  const clauses=q.split(/(?:^|\s)(?:אבל|אך)(?=\s|$)|[.;!?،,]/).filter(c=>c.trim());
+  const parts=(clauses.length?clauses:[q]).map(clauseBreathing);
+  const absent=parts.some(p=>p[0]);
+  const breathing=parts.some(p=>p.some(Boolean));
+  const normal=/(אין|בלי|ללא) (לי |לו |לה )?קושי/.test(q)||/לא קשה (לי |לו |לה )?לנשום/.test(q)||/(?<!לא )(נושם|נושמת|נושמים) (כרגיל|רגיל|בסדר)/.test(q);
+  const negAbility=ability.filter(i=>neg.some(j=>i-j>0&&i-j<=3));
+  const positive=ability.length>0&&!negAbility.length&&!breathing&&(near(ability,[...bverb,...bnoun],5)||(near(ability,intake,4)&&near(intake,air,3)));
   const unconscious=toks.some((t,i)=>["מגיב","מגיבה","מגיבים"].includes(t)&&neg.some(j=>i-j>0&&i-j<=3))
     ||/מחוסר(ת)? הכרה|איבד(ה)? (את )?ההכרה|התמוטט(ה)?/.test(q)
     ||near(idx(new Set(["אין","בלי","ללא"])),idx(new Set(["דופק"])),2);
+  const age=parseAge(q,toks);
   const ageToks=new Set([...toks,...toks.filter(t=>t.length>2&&"הלבמ".includes(t[0])).map(t=>t.slice(1))]);
-  let age=null;
-  if(["תינוק","תינוקת","תינוקות"].some(w=>ageToks.has(w))||/(בן|בת) (חודש|חודשיים|שבוע|שבועיים|ימים)/.test(q))age="infant";
-  else if(["ילד","ילדה","פעוט","פעוטה","ילדים","קטין"].some(w=>ageToks.has(w))||/(בן|בת) (שלי|שנה|שנתיים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר|\d+)/.test(q))age="child";
-  else if(["מבוגר","מבוגרת","אדם","איש","אישה","גבר","בעלי","אשתי","אבא","אמא","סבא","סבתא","קשיש","קשישה","בחור","בחורה"].some(w=>ageToks.has(w)))age="adult";
-  const other=OTHER_EMERG.some(r=>r.test(q));
+  let other=OTHER_EMERG.some(r=>r.test(q));
+  if(toks.includes("אסתמה")&&!negatedBefore(toks,new Set(["אסתמה"])))other=true;
   return{emergency:breathing||unconscious||other,breathing,absent,unconscious,age,
     pregnant:["הריון","בהריון","היריון","בהיריון","הרה"].some(w=>ageToks.has(w)),
     normal:(normal||positive)&&!breathing};
 }
-const OTHER_EMERG=[/טובעת/,/התחשמלה/,/כאב בחזה/,/לחץ בחזה/,/דימום.*לא נעצר/,/טובע/,/שוקע/,/קטיעה|נקטע/,/להתאבד|רוצה למות/,/התחשמל/,/מכת חום/,/פרכוס/,/שבץ/,/הכשת/,/עקרב/,/אלרגית קשה/,/הכיש/,/תתאבד/,/שפתיים.*נפח|נפיחות.*אלרגיה/,/הרעלה/,/חבלת ראש/,/אסתמה/,/סוללת כפתור/,/פחמן חד/,/מנת יתר/,/אובדנ/,/דימום בהריון/];
+const OTHER_EMERG=[/טובעת/,/התחשמלה/,/כאב בחזה/,/לחץ בחזה/,/דימום.*לא נעצר/,/טובע/,/שוקע/,/קטיעה|נקטע/,/להתאבד|רוצה למות/,/התחשמל/,/מכת חום/,/פרכוס/,/שבץ/,/הכשת/,/עקרב/,/אלרגית קשה/,/הכיש/,/תתאבד/,/שפתיים.*נפח|נפיחות.*אלרגיה/,/הרעלה/,/חבלת ראש/,/סוללת כפתור/,/פחמן חד/,/מנת יתר/,/אובדנ/,/דימום בהריון/];
 function specificContext(q,d){
-  const toks=new Set(dtoks(q));
+  const tokList=dtoks(q),toks=new Set(tokList);
   if(/אלרגי|אנפילקסיס|אפיפן/.test(q)||(["בוטנים","אגוזים","בוטן"].some(w=>toks.has(w))&&/נפח|נפיחות|שפתיים/.test(q)))return"allergy-1";
-  if(q.includes("ספייסר"))return"asthma-spacer";
-  if(["אסתמה","משאף","צפצופים","צפצוף"].some(w=>toks.has(w)))return"asthma-1";
+  if(q.includes("ספייסר")&&!negatedBefore(tokList,new Set(["ספייסר"])))return"asthma-spacer";
+  const asthmaWords=new Set(["אסתמה","משאף","צפצופים","צפצוף"]);
+  if([...asthmaWords].some(w=>toks.has(w))&&!negatedBefore(tokList,asthmaWords))return"asthma-1";
   if(/(חור|נדקר|פצע|דקירה).{0,12}בחזה|בחזה.{0,12}(חור|פצע)/.test(q))return"chest-wound";
   if(["עשן","שרפה","שריפה","בוער","בוערת"].some(w=>toks.has(w)))return"smoke-1";
   if(["טובע","טובעת","טביעה","שוקע","שוקעת"].some(w=>toks.has(w)))return"drowning-1";
@@ -303,7 +342,8 @@ function answer(q){
     //    context; otherwise banner + generic guidance, never a guessed
     //    age/responsiveness or an unrelated retrieved topic.
     if(d.breathing||d.unconscious){
-      const specific=specificContext(q,d);
+      // Not breathing + unresponsive outranks every cause card (asthma etc.).
+      const specific=(d.unconscious&&d.absent)?null:specificContext(q,d);
       if(specific&&specific!=="generic")top=cardById(specific);
       else if(d.unconscious&&d.absent){
         const cpr={infant:"cpr-infant",child:"cpr-child",adult:"cpr-1"}[d.age];

@@ -15,7 +15,7 @@ checks = {
     "site topic count == corpus": len(site) == len(corpus),
     "site ids == corpus ids": [c["id"] for c in site] == [c["id"] for c in corpus],
     "count text matches": f"{len(corpus)} נושאים" in html,
-    "metric 0.982 not 0.996": "0.982" in html and "0.996" not in html,
+    "metric 0.978 not 0.996": "0.978" in html and "0.996" not in html,
     "structural distress detector": "detectDistress" in html and "specificContext" in html,
     "emergency banner all paths": "emergBanner" in html,
     "menu button present": 'id="menuBtn"' in html,
