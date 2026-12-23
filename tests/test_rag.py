@@ -35,3 +35,15 @@ def test_snake_bite_cited():
 
 def test_corpus_size():
     assert len(rag.chunks) >= 30
+
+def test_no_age_guess_adult_cpr():
+    a = rag.answer("היא לא נושמת")
+    assert a["type"] == "emergency" and a["retrieved"][0]["id"] == "cpr-1"
+
+def test_cannot_breathe_emergency():
+    a = rag.answer("אני לא מצליח לנשום")
+    assert a["type"] == "emergency" and a["text"].startswith("⚠️")
+
+def test_fever_child_source():
+    c = next(c for c in rag.chunks if c.id == "fever-child")
+    assert "high-temperature-and-fever" in c.source_url

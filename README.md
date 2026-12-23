@@ -35,7 +35,7 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   listed as optional production backends in `requirements.txt`.
 
 ## Corpus & sources
-130 short paraphrased chunks in `data/corpus.jsonl` covering bleeding, burns, fractures, electrocution, CPR (adult/child), AED, choking (adult/infant), recovery position, stroke, seizure, anaphylaxis, snake/scorpion/bee, animal bites, nosebleed, sprain, head injury, poisoning, hypothermia, dehydration, eye injury, knocked-out tooth, asthma, low blood sugar, fainting, cardiac warning signs, anxiety, drowning, heat stroke/exhaustion, and calling 101, each citing its official source (56 cards cite the general MDA BLS 2016 PDF, labelled as such with check date; the infant-fever card cites the Ministry of Health fever page, checked 23.12.2026): Home Front Command (oref.org.il), MDA (mdais.org), and the
+130 short paraphrased chunks in `data/corpus.jsonl` covering bleeding, burns, fractures, electrocution, CPR (adult/child), AED, choking (adult/infant), recovery position, stroke, seizure, anaphylaxis, snake/scorpion/bee, animal bites, nosebleed, sprain, head injury, poisoning, hypothermia, dehydration, eye injury, knocked-out tooth, asthma, low blood sugar, fainting, cardiac warning signs, anxiety, drowning, heat stroke/exhaustion, and calling 101, each citing its official source (56 cards cite the general MDA BLS 2016 PDF, labelled as such with check date (known limitation: no section/page pinpoint); the infant/child fever cards cite the Ministry of Health fever page, checked 23.12.2026): Home Front Command (oref.org.il), MDA (mdais.org), and the
 Ministry of Health (health.gov.il). No long copyrighted text is copied.
 
 ## Run
@@ -48,8 +48,6 @@ python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 python build_site.py     # regenerate docs/index.html from data/corpus.jsonl (single source)
 python smoke_test.py     # verify published HTML matches corpus/metrics/safety
 ```
-
-![Web chat preview](web/preview.png)
 
 ## Evaluation (242 questions total = 224 retrieval + 18 safety, `data/eval.jsonl`)
 | Metric | Score |
@@ -80,7 +78,7 @@ hybrid engine. Next steps: larger corpus and a held-out eval set.
 ## Layout
 - `src/rag.py` — hybrid retrieval, guardrails · `src/embeddings.py` — optional semantic embeddings · `src/grounded.py` — optional grounded LLM (API-key gated)
 - `app.py` — CLI demo · `evaluate.py` — metrics · `tests/test_rag.py`
-- `web/` — Hebrew RTL chat UI (`server.py`, stdlib only, + `index.html`, `preview.png`)
+- `web/` — Hebrew RTL chat UI (`server.py`, stdlib only, + `index.html`)
 - `data/corpus.jsonl`, `data/eval.jsonl`, `data/eval_heldout.jsonl`
 - `build_site.py` — single-source site build · `smoke_test.py` — published-site checks · `docs/index.html` — GitHub Pages demo
 

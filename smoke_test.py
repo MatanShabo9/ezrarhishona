@@ -21,6 +21,12 @@ checks = {
     "menu button present": 'id="menuBtn"' in html,
     "repo link present": "github.com/MatanShabo9/ezrarhishona" in html,
     "infant fever in site": any(c["id"] == "infant-fever-young" for c in site),
+    "breathing emergency pattern": "לא מצליח לנשום" in html,
+    "emergency ids banner": "EMERG_IDS" in html,
+    "no age guess penalty": "score-=0.15" in html,
+    "fever-child source fixed": any(c["id"]=="fever-child" and "high-temperature-and-fever" in c["source_url"] for c in site),
+    "scroll-margin mobile": "scroll-margin-top" in html,
+    "aria-expanded reset": 'menuBtn").setAttribute("aria-expanded","false")' in html,
 }
 for name, ok in checks.items():
     print(("PASS " if ok else "FAIL ") + name)

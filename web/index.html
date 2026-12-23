@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>כל אחד מע״ר — מדריך למע״ר המתחיל</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:#f4f6f8;color:#17212b}
+  .wrap{max-width:760px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;background:#fff;box-shadow:0 0 32px rgba(0,0,0,.08)}
+  header{background:linear-gradient(135deg,#c8102e,#8f0a20);color:#fff;padding:18px 20px;display:flex;align-items:center;gap:14px}
+  .logo{width:52px;height:52px;border-radius:50%;background:#fff;color:#c8102e;display:grid;place-items:center;font-size:34px;font-weight:800;flex:none}
+  h1{margin:0;font-size:24px} .sub{opacity:.92;font-size:14px;margin-top:2px}
+  .call{margin-inline-start:auto;background:#fff;color:#c8102e;text-decoration:none;font-weight:800;padding:10px 16px;border-radius:999px;white-space:nowrap}
+  .alert{background:#fff3cd;border-bottom:1px solid #f0d98c;padding:10px 18px;font-size:14px}
+  #chat{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px}
+  .msg{max-width:86%;padding:12px 15px;border-radius:18px;line-height:1.55;white-space:pre-wrap}
+  .user{align-self:flex-start;background:#c8102e;color:#fff;border-bottom-right-radius:4px}
+  .bot{align-self:flex-end;background:#eef2f5;border-bottom-left-radius:4px}
+  .bot.emergency{background:#fde8eb;border:1px solid #f3a9b4}
+  .src{margin-top:10px;background:#fff;border:1px solid #dbe3ea;border-radius:12px;padding:9px 11px;font-size:13px}
+  .src a{color:#0b5cad;word-break:break-all}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;border-top:1px solid #e5ebf0}
+  .chip{border:1px solid #f0b7bf;background:#fff5f6;color:#a30d25;border-radius:999px;padding:7px 13px;cursor:pointer;white-space:nowrap;font-size:14px}
+  form{display:flex;gap:10px;padding:12px 14px;border-top:1px solid #e5ebf0}
+  input{flex:1;border:1px solid #ccd6df;border-radius:999px;padding:13px 16px;font-size:16px}
+  button.send{background:#c8102e;color:#fff;border:0;border-radius:999px;padding:0 22px;font-weight:700;cursor:pointer}
+  footer{text-align:center;color:#66727d;font-size:12px;padding:0 12px 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">✚</div>
+    <div><h1>כל אחד מע״ר</h1><div class="sub">מדריך למע״ר המתחיל · עזרה ראשונה ממקורות רשמיים</div></div>
+    <a class="call" href="tel:101">📞 101</a>
+  </header>
+  <div class="alert">⚠️ בחירום חייגו מיד <b>101</b> ופעלו לפי הנחיות המוקד. המידע כאן כללי בלבד ואינו מחליף רופא.</div>
+  <main id="chat"></main>
+  <div class="chips" id="chips"></div>
+  <form id="form"><input id="q" placeholder="שאלו על עזרה ראשונה… למשל: איך עוצרים דימום?" autocomplete="off"><button class="send">שלח</button></form>
+  <footer>תשובות רק ממאגר מקורות רשמיים (מד״א · פיקוד העורף · משרד הבריאות), עם ציטוט מקור. לא מאבחן ולא ממליץ על תרופות.</footer>
+</div>
+<script>
+const chat=document.getElementById('chat'),q=document.getElementById('q');
+const topics=['דימום','חנק','כוויות','החייאה','דפיברילטור','שבץ','הכשת נחש','עילפון','מכת חום','שברים'];
+function add(text,cls,citations){
+  const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;
+  (citations||[]).forEach(c=>{const s=document.createElement('div');s.className='src';
+    s.innerHTML='📚 מקור: <b></b><br><a target="_blank" rel="noopener"></a>';
+    s.querySelector('b').textContent=c.source_name+' — '+c.title;
+    const a=s.querySelector('a');a.href=c.source_url;a.textContent=c.source_url;d.appendChild(s);});
+  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;
+}
+async function ask(text){
+  add(text,'user');const wait=add('מחפש במקורות הרשמיים…','bot');
+  try{const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:text})});
+    const data=await r.json();wait.remove();
+    add(data.text,'bot'+(data.type==='emergency'?' emergency':''),data.citations);
+  }catch(e){wait.textContent='אירעה שגיאה. בחירום חייגו 101.';}
+}
+document.getElementById('form').onsubmit=e=>{e.preventDefault();const t=q.value.trim();if(!t)return;q.value='';ask(t);};
+topics.forEach(t=>{const b=document.createElement('button');b.className='chip';b.textContent=t;
+  b.onclick=()=>ask('מה עושים במקרה של '+t+'?');document.getElementById('chips').appendChild(b);});
+add('שלום! אני מדריך העזרה הראשונה למע״ר המתחיל. שאלו אותי, או בחרו נושא למטה. בחירום — קודם כול 101.','bot');
+</script>
+</body>
+</html>

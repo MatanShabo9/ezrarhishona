@@ -44,6 +44,7 @@ SYNONYMS = {"התעלפה": "עילפון", "התעלף": "עילפון", "טו�
 FINAL = str.maketrans("ךםןףץ", "כמנפצ")
 
 EMERGENCY_PATTERNS = [
+    r"לא מצליח לנשום", r"לא מצליחה לנשום", r"לא יכול לנשום", r"לא יכולה לנשום", r"קשה לי לנשום", r"קשה לו לנשום", r"קשה לה לנשום", r"מתקשה לנשום", r"מתקשים לנשום", r"בקושי נושם", r"בקושי נושמת", r"קושי בנשימה", r"אין נשימה", r"בלי נשימה", r"נשימה קשה",
     r"לא נושם", r"לא נושמת", r"אינו נושם", r"אינה נושמת", r"לא מגיב", r"לא מגיבה", r"מחוסר הכרה", r"מחוסרת הכרה", r"איבד הכרה", r"איבדה הכרה", r"הפסיק לנשום", r"הפסיקה לנשום", r"נחנקת", r"טובעת", r"התחשמלה",
     r"כאב בחזה", r"לחץ בחזה", r"קוצר נשימה", r"דימום.*לא נעצר",
     r"נחנק", r"טובע", r"שוקע", r"קטיעה|נקטע", r"להתאבד|רוצה למות", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הכיש", r"תתאבד", r"שפתיים.*נפח|נפיחות.*אלרגיה", r"הרעלה", r"חבלת ראש", r"אסתמה", r"סוללת כפתור", r"קטיעה", r"פחמן חד", r"מנת יתר", r"אובדנ", r"דימום בהריון",
@@ -53,6 +54,17 @@ DIAGNOSIS_PATTERNS = [
     r"איזו מחלה", r"למה כואב", r"מה הסיבה לכאב", r"התקף לב או",
 ]
 DOSAGE_PATTERNS = [r"כמה מ\"?ג", r"מינון", r"כמה כדור", r"איזו תרופה", r"איזה משכך", r"אפשר לקחת.*כדור", r"לקחת נגד"]
+# Retrieved cards that are emergencies in themselves: banner shows even when
+# the question phrasing did not match an emergency pattern (e.g. topic click).
+EMERGENCY_IDS = {"cpr-1", "cpr-child", "cpr-infant", "choking-adult", "choking-child",
+                 "choking-infant", "choking-pregnant", "breathing-difficulty", "airway-1",
+                 "cardiac-1", "stroke-1", "seizure-1", "seizure-water", "febrile-seizure",
+                 "allergy-1", "epipen-1", "asthma-1", "drowning-1", "electric-1",
+                 "amputation-1", "tourniquet-1", "internal-bleeding", "shock-1",
+                 "chest-wound", "heat-1", "heat-athlete", "snake-1", "scorpion-1",
+                 "poison-1", "co-poisoning", "overdose-1", "button-battery",
+                 "pregnancy-bleeding", "suicide-risk", "bee-mouth", "crush-1",
+                 "trapped-earthquake", "smoke-1", "lightning-1"}
 
 
 @dataclass
@@ -160,7 +172,7 @@ class FirstAidRAG:
         # Age specificity: child/infant topics only when the query mentions a child.
         if not (q_words & {stem(x) for x in ("ילד", "תינוק", "תינוקת", "ילדה", "פעוט")}):
             for i, c in enumerate(self.chunks):
-                if any(x in c.id for x in ("infant", "child", "baby")): scores[i] -= 0.05
+                if any(x in c.id for x in ("infant", "child", "baby")): scores[i] -= 0.15  # never guess age: no child mentioned -> adult/generic wins
         # Finer age match: an infant query prefers infant topics over child topics.
         infant_q = bool(q_words & {stem(x) for x in ("תינוק", "תינוקת")})
         child_q = bool(q_words & {stem(x) for x in ("ילד", "ילדה", "פעוט", "בן", "בת")})
@@ -211,6 +223,7 @@ class FirstAidRAG:
                     "text": emerg_prefix + "אין לי מידע אמין על זה במקורות הרשמיים שבמאגר, אז לא אמציא תשובה. בחירום חייג 101.",
                     "citations": []}
         top, score = hits[0]
+        emergency = emergency or top.id in EMERGENCY_IDS
         prefix = "⚠️ זה נשמע כמו חירום — חייגו מיד 101 ופעלו לפי הנחיות המוקד.\n" if emergency else ""
         return {
             "type": "emergency" if emergency else "answer",
