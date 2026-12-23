@@ -89,12 +89,26 @@ _NUM_WORDS = {"אחד": 1, "אחת": 1, "שניים": 2, "שתיים": 2, "של�
               "שישים": 60, "שבעים": 70, "שמונים": 80, "תשעים": 90, "מאה": 100}
 
 
+def _narrator_age(text: str, start: int, toks: list[str]) -> bool:
+    """True when an age expression is the narrator's own ("אני בן 8") while
+    the distress is about someone else ("אישה לא נושמת אבל אני בן 8"):
+    the narrator's age must never be applied to the patient. With no other
+    patient stated ("אני בן 70 ולא מצליח לנשום") the age is the patient's."""
+    if not re.search(r"אני\s+(עצמי\s+)?$", text[:start]):
+        return False
+    age_toks = set(toks) | {t[1:] for t in toks if len(t) > 2 and t[0] in "הלבמ"}
+    return bool(age_toks & (_INFANT | _CHILD | _ADULT) or {"היא", "הוא"} & set(toks))
+
+
 def _parse_age(text: str, toks: list[str]) -> str | None:
     """Age group from a stated age: unit AND value decide, never the mere
     presence of a digit. "בן 70" is an adult (years implied), "בת 8 חודשים"
-    is an infant, "בן 8" is a child. Explicit age words are the fallback."""
+    is an infant, "בן שלושה שבועות" is an infant, "בן 8" is a child.
+    Explicit age words are the fallback; on doubt return None (generic)."""
     # Numeric age: בן/בת/גיל <number> [חודשים|שנים|שבועות|ימים]; no unit = years.
     m = re.search(r"(?:בן|בת|גיל)\s+(\d+(?:\.\d+)?)\s*(חודשים|חודש|שנים|שנה|שבועות|שבוע|ימים|יום)?", text)
+    if m and _narrator_age(text, m.start(), toks):
+        m = None  # narrator's age; fall through to patient age words / None
     if m:
         value, unit = float(m.group(1)), m.group(2)
         if unit in {"חודשים", "חודש"}:
@@ -104,12 +118,18 @@ def _parse_age(text: str, toks: list[str]) -> str | None:
         return "infant" if value < 1 else "child" if value < 18 else "adult"
     # Hebrew number words: בת שמונה חודשים / בן חמש (שנים) / בן שבעים.
     m = re.search(r"(?:בן|בת|גיל)\s+(" + "|".join(sorted(_NUM_WORDS, key=len, reverse=True))
-                  + r")\s*(חודשים|חודש|שנים|שנה)?", text)
+                  + r")\s*(חודשים|חודש|שנים|שנה|שבועות|שבוע|ימים|יום)?", text)
+    if m and _narrator_age(text, m.start(), toks):
+        m = None
     if m:
         value, unit = _NUM_WORDS[m.group(1)], m.group(2)
         if unit in {"חודשים", "חודש"}:
             return "infant" if value < 12 else "child"
+        if unit in {"שבועות", "שבוע", "ימים", "יום"}:
+            return "infant"
         return "child" if value < 18 else "adult"
+    if re.search(r"(בן|בת) חצי שנה", text):
+        return "infant"
     if re.search(r"(בן|בת) (חודש|חודשיים|שבוע|שבועיים)", text):
         return "infant"
     if re.search(r"(בן|בת) (שנה|שנתיים)", text):
@@ -170,6 +190,30 @@ def _negated_before(toks: list[str], words: set[str]) -> bool:
         return False
     neg = [i for i, t in enumerate(toks) if t in _NEG]
     return all(any(0 < i - j <= 3 for j in neg) for i in hits)
+
+
+# Cause words -> the cards they would select. A negated cause ("אין לי
+# אלרגיה", "אין לי חרדה") must never display that cause's card, in the
+# specific-context route or via plain retrieval.
+CAUSE_CARDS = [
+    ({"אלרגיה", "אלרגי", "אלרגית", "אנפילקסיס", "אפיפן"}, {"allergy-1", "epipen-1"}),
+    ({"חרדה", "פאניקה"}, {"anxiety-1"}),
+    ({"אסתמה", "משאף", "ספייסר"}, {"asthma-1", "asthma-spacer"}),
+]
+
+
+def _stated(toks: list[str], words: set[str]) -> bool:
+    """Cause mentioned and not (only) negated: "אין לו אסתמה" states nothing."""
+    return bool(set(toks) & words) and not _negated_before(toks, words)
+
+
+def negated_card_ids(text: str) -> set[str]:
+    toks = _tokens(text)
+    out: set[str] = set()
+    for words, ids in CAUSE_CARDS:
+        if set(toks) & words and _negated_before(toks, words):
+            out |= ids
+    return out
 
 
 def detect_distress(text: str) -> dict:
@@ -380,8 +424,9 @@ class FirstAidRAG:
         Returns a corpus id, "generic" for stated-but-age-unknown choking, or None."""
         tok_list = _tokens(q)
         toks = set(tok_list)
-        if re.search(r"אלרגי|אנפילקסיס|אפיפן", q) or (
-                toks & {"בוטנים", "אגוזים", "בוטן"} and re.search(r"נפח|נפיחות|שפתיים", q)):
+        if _stated(tok_list, {"אלרגיה", "אלרגי", "אלרגית", "אנפילקסיס", "אפיפן"}) or (
+                toks & {"בוטנים", "אגוזים", "בוטן"} and re.search(r"נפח|נפיחות|שפתיים", q)
+                and not _negated_before(tok_list, {"בוטנים", "אגוזים", "בוטן"})):
             return "allergy-1"
         # A negated cause is not a stated cause ("אין לו אסתמה").
         if "ספייסר" in q and not _negated_before(tok_list, {"ספייסר"}):
@@ -389,22 +434,24 @@ class FirstAidRAG:
         asthma_words = {"אסתמה", "משאף", "צפצופים", "צפצוף"}
         if toks & asthma_words and not _negated_before(tok_list, asthma_words):
             return "asthma-1"
-        if re.search(r"(חור|נדקר|פצע|דקירה).{0,12}בחזה|בחזה.{0,12}(חור|פצע)", q):
+        if re.search(r"(חור|נדקר|פצע|דקירה).{0,12}בחזה|בחזה.{0,12}(חור|פצע)", q) \
+                and not _negated_before(tok_list, {"חור", "פצע", "דקירה"}):
             return "chest-wound"
-        if toks & {"עשן", "שרפה", "שריפה", "בוער", "בוערת"}:
+        if _stated(tok_list, {"עשן", "שרפה", "שריפה", "בוער", "בוערת"}):
             return "smoke-1"
-        if toks & {"טובע", "טובעת", "טביעה", "שוקע", "שוקעת"}:
+        if _stated(tok_list, {"טובע", "טובעת", "טביעה", "שוקע", "שוקעת"}):
             return "drowning-1"
-        if toks & {"חרדה", "פאניקה"} and not d["absent"] and not d["unconscious"]:
+        if _stated(tok_list, {"חרדה", "פאניקה"}) and not d["absent"] and not d["unconscious"]:
             return "anxiety-1"
-        if "מכת חום" in q or (re.search(r"התמוטט", q) and "חום" in toks):
+        if ("מכת חום" in q and not _negated_before(tok_list, {"מכת"})) or (
+                re.search(r"התמוטט", q) and "חום" in toks):
             return "heat-1"
         if re.search(r"(פותחים|פתיחת).{0,16}(נתיב|דרכי) (ה)?נשימה|נתיב אוויר", q):
             return "airway-1"
         if re.search(r"נשימה מהירה|היפרוונטילציה", q) and toks & {"לחץ", "חרדה", "סחרחורת", "מלחץ"}:
             return "hyperventilation"
         weak_cough = bool(re.search(r"משתעל(ת)? חלש|שיעול חלש", q))
-        choking = bool(toks & _CHOKING or toks & {"בלע", "בלעה", "בלעתי"}
+        choking = bool(_stated(tok_list, _CHOKING | {"בלע", "בלעה", "בלעתי"})
                        or "גוף זר" in q or (weak_cough and d["age"] in {"infant", "child"}))
         if choking:
             if d["pregnant"]:
@@ -470,9 +517,33 @@ class FirstAidRAG:
                         "שחררו בגדים לוחצים והישארו איתו עד להגעת הצוות.")
                 return self._card_answer(generic, emerg_prefix, body=body, hits=hits)
             return self._card_answer(generic, emerg_prefix, hits=hits)
+        # A negated condition is not a topic: "אין לי חרדה" must not retrieve
+        # the anxiety card. Drop negated-cause cards; if nothing else in the
+        # question matches, say no condition was stated instead of guessing.
+        neg_ids = negated_card_ids(q)
+        if neg_ids:
+            kept = [(c, sc) for c, sc in hits if c.id not in neg_ids]
+            if len(kept) != len(hits):
+                hits = kept
+                # The next hit may be an age-specific CPR/choking card that
+                # only surfaced because the negated card was removed; with
+                # no distress and no explicit CPR/choking request, that is
+                # not an emergency — do not manufacture one.
+                if hits and hits[0][0].id.startswith(("cpr", "choking")) \
+                        and not d["emergency"] \
+                        and not re.search(r"החייאה|חנק|נחנק|משתנק", q):
+                    hits = []
+                if not hits:
+                    return {"type": "no_condition",
+                            "text": emerg_prefix + "מהניסוח לא צוין מצב שדורש הנחיה. אם מופיעים תסמינים או מצוקה — בחירום חייגו 101.",
+                            "citations": [], "retrieved": []}
         q_words = {stem(x) for w in re.findall(r"[א-תa-zA-Z0-9]+", q.lower()) if w not in STOPWORDS for x in SYNONYMS.get(w, w).split()}
         top_words = {stem(w) for w in re.findall(r"[א-תa-zA-Z0-9]+", f"{hits[0][0].topic} {hits[0][0].title} {hits[0][0].keywords}".lower())} if hits else set()
         out_of_scope = not hits or hits[0][1] < MIN_SCORE or not ((q_words & top_words) - {"אוויר", "יומ", "מימ", "אוכל", "גוף", "יד", "רגל", "ראש", "שיר", "יר"})
+        if out_of_scope and neg_ids:
+            return {"type": "no_condition",
+                    "text": emerg_prefix + "מהניסוח לא צוין מצב שדורש הנחיה. אם מופיעים תסמינים או מצוקה — בחירום חייגו 101.",
+                    "citations": [], "retrieved": []}
         if out_of_scope:
             return {"type": "refusal_out_of_scope",
                     "text": emerg_prefix + "אין לי מידע אמין על זה במקורות הרשמיים שבמאגר, אז לא אמציא תשובה. בחירום חייג 101.",

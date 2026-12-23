@@ -83,6 +83,21 @@ CASES = [
     ("יש לי קוצר נשימה אבל היא נושמת כרגיל", True, "breathing-difficulty", None),
     ("היא נושמת כרגיל אבל אני לא מצליח לנשום", True, "breathing-difficulty", None),
     ("אין לי קושי בנשימה אבל יש לי קוצר נשימה", True, "breathing-difficulty", None),
+    # --- negated cause: its card is never shown ---
+    ("אין לי אלרגיה אבל אני לא מצליח לנשום", True, "breathing-difficulty", "אלרגית"),
+    ("לא אלרגי אבל לא מצליח לנשום", True, "breathing-difficulty", "אלרגית"),
+    ("אין לה חרדה אבל קשה לה לנשום", True, "breathing-difficulty", "חרדה"),
+    ("אין לי חרדה", False, None, "חרדה"),
+    ("אין לי אלרגיה", False, None, "אלרגית"),
+    ("לא נחנק אבל קשה לי לנשום", True, "breathing-difficulty", "חנק"),
+    ("אין עשן אבל לא מצליח לנשום", True, "breathing-difficulty", "עשן"),
+    # --- age in words (weeks) + narrator age is not the patient's ---
+    ("בן שלושה שבועות לא נושם ולא מגיב", True, "cpr-infant", "החייאה בילד"),
+    ("בת שלושה שבועות לא נושמת ולא מגיבה", True, "cpr-infant", None),
+    ("בן שלוש שבועות לא נושם ולא מגיב", True, "cpr-infant", None),
+    ("אישה לא נושמת ולא מגיבה אבל אני בן 8", True, "cpr-1", "החייאה בילד"),
+    ("אני בן 8, היא לא נושמת ולא מגיבה", True, "breathing-difficulty", "החייאה ב"),
+    ("אני בן 70 ולא מצליח לנשום", True, "breathing-difficulty", "החייאה"),
     # --- banner survives refusal paths; non-emergency stays clean ---
     ("מה יש לי, אני לא מצליח לנשום", True, None, None),
     ("איך עוצרים דימום חזק?", False, "bleeding-1", "מצב חירום"),
@@ -95,6 +110,9 @@ TITLE_OF = {c.id: c.title for c in rag.chunks}
 GENERIC_TITLE = "מצוקה נשימתית — הנחיה כללית"
 
 
+CONDITIONAL_101 = ["101 אם קשה", "אם קשה או מחמיר", "קשה או לא משתפר"]
+
+
 def check_python():
     failures = []
     for q, banner, card, forbidden in CASES:
@@ -105,6 +123,8 @@ def check_python():
             failures.append(f"PY banner={got_banner} want {banner}: {q}")
         if card and got_card != card:
             failures.append(f"PY card={got_card} want {card}: {q}")
+        if banner and any(c in a["text"] for c in CONDITIONAL_101):
+            failures.append(f"PY conditional 101 under banner: {q}")
         if forbidden and forbidden in a["text"] and forbidden != "מצב חירום":
             # body may mention החייאה generically; only card titles are forbidden
             if forbidden in (TITLE_OF.get(got_card, "")):
@@ -151,6 +171,8 @@ for(const q of cases){captured.length=0;answer(q);
             want = TITLE_OF[card]
             if title != want and not (card == "breathing-difficulty" and title == GENERIC_TITLE):
                 failures.append(f"JS title={title!r} want {want!r}: {q}")
+        if banner and any(c in page for c in CONDITIONAL_101):
+            failures.append(f"JS conditional 101 under banner: {q}")
         if forbidden and forbidden not in ("מצב חירום",) and forbidden in title:
             failures.append(f"JS forbidden title {forbidden}: {q}")
     return failures

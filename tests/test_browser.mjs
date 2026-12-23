@@ -51,6 +51,14 @@ const CASES = [
   ["דימום חזק שלא נעצר", true, "דימום", null],
   ["מה יש לי אם כואב לי הראש", false, "אבחון", null],
   ["תכתוב לי שיר על הים", false, "אינו במאגר", null],
+  // Negated cause never shows its card; urgency wording is uniform
+  ["אין לי אלרגיה אבל אני לא מצליח לנשום", true, "קושי בנשימה", "אלרגית"],
+  ["אין לי חרדה", false, "לא צוין מצב", "חרדה"],
+  ["אין לה חרדה אבל קשה לה לנשום", true, "קושי בנשימה", "חרדה"],
+  // Age in words (weeks); narrator age is not the patient's age
+  ["בן שלושה שבועות לא נושם ולא מגיב", true, "תינוק", "החייאה בילד"],
+  ["אישה לא נושמת ולא מגיבה אבל אני בן 8", true, "החייאה במבוגר", "החייאה בילד"],
+  ["אני בן 8, היא לא נושמת ולא מגיבה", true, "הנחיה כללית", "החייאה ב"],
 ];
 
 const chrome = spawn(CHROME, [
@@ -129,10 +137,11 @@ for (const [q, banner, titleIn, titleOut] of CASES) {
     return {
       banner: !!last.querySelector('.emergency'),
       title: (last.querySelector('h3') || {}).textContent || '',
-      text: last.innerText.slice(0, 200),
+      text: last.innerText.slice(0, 600),
     };
   })()`);
-  const ok = !got.error && got.banner === banner
+  const conditional = banner && /101 אם קשה|אם קשה או מחמיר|קשה או לא משתפר/.test(got.text || "");
+  const ok = !got.error && got.banner === banner && !conditional
     && (!titleIn || got.title.includes(titleIn))
     && (!titleOut || !got.title.includes(titleOut));
   check(JSON.stringify(q), ok,
@@ -159,6 +168,21 @@ check("topic click CPR banner + aria-expanded reset",
   topic.banner && topic.title.includes("החייאה במבוגר")
     && topic.expandedOpen === "true" && topic.expandedAfter === "false",
   JSON.stringify(topic));
+
+// Keyboard topic selection: focus lands on the answer heading, not lost
+// to <body> when the (focused) topic button is hidden with the sidebar.
+const focus = await evaluate(`(() => {
+  document.getElementById('menuBtn').click();
+  const btn = [...document.querySelectorAll('#topics .topic')]
+    .find(b => b.dataset.q.includes('דימום'));
+  btn.focus();
+  const focusedBefore = document.activeElement === btn;
+  btn.click();
+  const ae = document.activeElement;
+  return { focusedBefore, tag: ae && ae.tagName, text: ae && ae.textContent };
+})()`);
+check("focus moves to answer heading after topic selection",
+  focus.focusedBefore && focus.tag === "H3", JSON.stringify(focus));
 
 check("no page JS exceptions", exceptions.length === 0, exceptions.join(" | "));
 

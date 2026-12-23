@@ -25,7 +25,11 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   distress words, whatever retrieval finds; a specific card only when the
   question states its context (age group, responsiveness, cause), otherwise
   banner + generic guidance — age/responsiveness are never guessed, and a
-  positive statement ("מצליחה להכניס אוויר") is not distress. Diagnosis and
+  positive statement ("מצליחה להכניס אוויר") is not distress, and a negated
+  cause ("אין לי אלרגיה", "אין לי חרדה") never displays that cause's card.
+  Age is parsed by unit+value including Hebrew number words ("בן שלושה
+  שבועות" = infant), and the narrator's own age ("אישה לא נושמת אבל אני
+  בן 8") is never applied to the patient; on doubt, generic guidance. Diagnosis and
   dosage requests → refusal; low retrieval score / no exact word overlap →
   "not in my sources" refusal instead of a guess.
 - **Offline embeddings:** TF-IDF over word + character n-grams (NumPy only).
@@ -52,8 +56,8 @@ python evaluate.py       # metrics -> evaluation_results.json
 python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 python build_site.py     # regenerate docs/index.html from data/corpus.jsonl (single source)
 python smoke_test.py     # verify published HTML matches corpus/metrics/safety
-python tests/test_emergency_variations.py  # 52 emergency phrasings x Python+site JS
-node tests/test_browser.mjs  # real headless Chromium: types/clicks, asserts rendered DOM + no JS exceptions (CHROME_BIN if needed; runs in CI on every push)
+python tests/test_emergency_variations.py  # 65 emergency phrasings x Python+site JS
+node tests/test_browser.mjs  # real headless Chromium: types/clicks, asserts rendered DOM + no JS exceptions (CHROME_BIN if needed; run locally before pushing — no CI workflow is in this repo)
 ```
 
 ## Evaluation (242 questions total = 224 retrieval + 18 safety, `data/eval.jsonl`)
