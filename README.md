@@ -20,18 +20,31 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   only. `src/grounded.py` adds optional grounded generation (strict source-only
   prompt, citation enforcement: answer rejected unless the source URL appears
   verbatim), disabled unless `OPENAI_API_KEY` is set; the site never uses it.
-- **Safety before retrieval:** structural distress detection (token/concept
-  based, negation-aware, separate from retrieval) → 101 banner always on
-  distress words, whatever retrieval finds; a specific card only when the
-  question states its context (age group, responsiveness, cause), otherwise
-  banner + generic guidance — age/responsiveness are never guessed, and a
-  positive statement ("מצליחה להכניס אוויר") is not distress, and a negated
-  cause ("אין לי אלרגיה", "אין לי חרדה") never displays that cause's card.
-  Age is parsed by unit+value including Hebrew number words ("בן שלושה
-  שבועות" = infant), and the narrator's own age ("אישה לא נושמת אבל אני
-  בן 8") is never applied to the patient; on doubt, generic guidance. Diagnosis and
-  dosage requests → refusal; low retrieval score / no exact word overlap →
-  "not in my sources" refusal instead of a guess.
+- **Safety before retrieval (patient-bound decision core):** distress
+  detection runs before retrieval, clause by clause. Age, breathing,
+  consciousness and cause are bound to the person each clause is about, so
+  another person's age/symptoms/cause are not applied to the patient
+  ("אני בן 70 והתינוק לא נושם" is about the infant; "הילד שלי עם אסתמה אבל
+  היא לא מצליחה לנשום" does not select the asthma card). Detected distress
+  shows the 101 banner whatever retrieval finds. A specific card (CPR by
+  age group, choking, a cause card) is selected only when its context is
+  bound to the one distressed patient; unconscious-but-breathing routes to
+  the recovery-position card, not CPR. On doubt — two distressed people,
+  conflicting age/state, missing age/responsiveness — the answer is banner
+  + generic guidance instead of a specific card. Age is parsed by
+  unit+value including compound Hebrew number words ("בן עשרים ושלושה
+  ימים" = infant, "בת ארבעים וחמש שנים" = adult).
+  Honest scope: this is a Hebrew heuristic, not a medical device and not a
+  guarantee for every phrasing. What is claimed is only what the regression
+  suite proves: 97 emergency phrasings (negation, age words, two-person
+  binding, consciousness×breathing) pass on both engines
+  (`tests/test_emergency_variations.py`), and the same cases are encoded for
+  a real-browser run (`tests/test_browser.mjs`, run locally before pushing;
+  no CI workflow is in this repo). A phrasing outside the suite can still
+  be misread — which is why every emergency answer leads with call 101 and
+  follow the dispatcher's instructions. Diagnosis and dosage requests →
+  refusal; low retrieval score / no exact word overlap → "not in my
+  sources" refusal instead of a guess.
 - **Offline embeddings:** TF-IDF over word + character n-grams (NumPy only).
   Character n-grams help Hebrew morphology; a small synonym map handles
   forms like התעלפה→עילפון. Hybrid retrieval: TF-IDF cosine (0.8) fused with BM25 (0.2),
@@ -56,7 +69,7 @@ python evaluate.py       # metrics -> evaluation_results.json
 python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 python build_site.py     # regenerate docs/index.html from data/corpus.jsonl (single source)
 python smoke_test.py     # verify published HTML matches corpus/metrics/safety
-python tests/test_emergency_variations.py  # 65 emergency phrasings x Python+site JS
+python tests/test_emergency_variations.py  # 97 emergency phrasings x Python+site JS
 node tests/test_browser.mjs  # real headless Chromium: types/clicks, asserts rendered DOM + no JS exceptions (CHROME_BIN if needed; run locally before pushing — no CI workflow is in this repo)
 ```
 

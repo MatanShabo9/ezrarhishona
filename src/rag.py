@@ -43,12 +43,13 @@ SYNONYMS = {"התעלפה": "עילפון", "התעלף": "עילפון", "טו�
             "לנשום": "נשימה", "נושמת": "נשימה", "נושם": "נשימה", "מגיבה": "מגיב", "הכרה": "הכרה", "שתיתי": "שתייה"}
 FINAL = str.maketrans("ךםןףץ", "כמנפצ")
 
-# --- Structural distress detection (separate from retrieval) -----------------
-# Rule: distress words -> 101 banner ALWAYS, whatever retrieval finds.
-# A specific card is shown only when the question states the context it
-# needs (age group, responsiveness, cause). Otherwise: banner + generic
-# guidance only. Detection is token/concept based with negation handling,
-# not a list of exact phrases, so close paraphrases do not break it:
+# --- Patient-bound distress detection (separate from retrieval) -------------
+# Design: detected distress -> 101 banner, whatever retrieval finds. A
+# specific card is shown only when age/responsiveness/cause are bound to
+# the one distressed patient; on doubt, banner + generic guidance.
+# Detection is a Hebrew heuristic (token/concept based, negation-aware),
+# regression-tested on the phrasings in tests/test_emergency_variations.py;
+# it is not a guarantee for every possible phrasing:
 #   "היא לא יכולה לקחת אוויר"  -> distress (negated ability + air intake)
 #   "היא מצליחה להכניס אוויר"  -> no distress (positive ability, no negation)
 #   "אני לא מצליח בכלל לנשום"  -> distress (modifier inside the phrase)
@@ -82,73 +83,106 @@ def _near(a: list[int], b: list[int], dist: int) -> bool:
     return any(abs(i - j) <= dist for i in a for j in b)
 
 
-_NUM_WORDS = {"אחד": 1, "אחת": 1, "שניים": 2, "שתיים": 2, "שלושה": 3, "שלוש": 3,
+_NUM_WORDS = {"אחד": 1, "אחת": 1, "שניים": 2, "שתיים": 2, "שני": 2, "שתי": 2,
+              "שלושה": 3, "שלוש": 3, "ארבעה": 4, "ארבע": 4, "חמישה": 5, "חמש": 5,
+              "שישה": 6, "שש": 6, "שבעה": 7, "שבע": 7, "שמונה": 8, "תשעה": 9,
+              "תשע": 9, "עשרה": 10, "עשר": 10, "עשרים": 20, "שלושים": 30,
+              "ארבעים": 40, "חמישים": 50, "שישים": 60, "שבעים": 70,
+              "שמונים": 80, "תשעים": 90, "מאה": 100, "מאתיים": 200}
+_TEEN_ONES = {"אחד": 1, "אחת": 1, "שנים": 2, "שתים": 2, "שלושה": 3, "שלוש": 3,
               "ארבעה": 4, "ארבע": 4, "חמישה": 5, "חמש": 5, "שישה": 6, "שש": 6,
-              "שבעה": 7, "שבע": 7, "שמונה": 8, "תשעה": 9, "תשע": 9, "עשרה": 10,
-              "עשר": 10, "עשרים": 20, "שלושים": 30, "ארבעים": 40, "חמישים": 50,
-              "שישים": 60, "שבעים": 70, "שמונים": 80, "תשעים": 90, "מאה": 100}
+              "שבעה": 7, "שבע": 7, "שמונה": 8, "תשעה": 9, "תשע": 9}
+_UNITS = {"יום": "days", "ימים": "days", "יומיים": "days2",
+          "שבוע": "weeks", "שבועות": "weeks", "שבועיים": "weeks2",
+          "חודש": "months", "חודשים": "months", "חודשיים": "months2",
+          "שנה": "years", "שנים": "years", "שנתיים": "years2"}
 
 
-def _narrator_age(text: str, start: int, toks: list[str]) -> bool:
-    """True when an age expression is the narrator's own ("אני בן 8") while
-    the distress is about someone else ("אישה לא נושמת אבל אני בן 8"):
-    the narrator's age must never be applied to the patient. With no other
-    patient stated ("אני בן 70 ולא מצליח לנשום") the age is the patient's."""
-    if not re.search(r"אני\s+(עצמי\s+)?$", text[:start]):
-        return False
-    age_toks = set(toks) | {t[1:] for t in toks if len(t) > 2 and t[0] in "הלבמ"}
-    return bool(age_toks & (_INFANT | _CHILD | _ADULT) or {"היא", "הוא"} & set(toks))
+def _age_group(value: float, unit: str | None) -> str:
+    if unit == "days":
+        return "infant" if value < 365 else "child"
+    if unit == "weeks":
+        return "infant" if value < 52 else "child"
+    if unit == "months":
+        return "infant" if value < 12 else "child"
+    return "infant" if value < 1 else "child" if value < 18 else "adult"
 
 
-def _parse_age(text: str, toks: list[str]) -> str | None:
-    """Age group from a stated age: unit AND value decide, never the mere
-    presence of a digit. "בן 70" is an adult (years implied), "בת 8 חודשים"
-    is an infant, "בן שלושה שבועות" is an infant, "בן 8" is a child.
-    Explicit age words are the fallback; on doubt return None (generic)."""
-    # Numeric age: בן/בת/גיל <number> [חודשים|שנים|שבועות|ימים]; no unit = years.
-    m = re.search(r"(?:בן|בת|גיל)\s+(\d+(?:\.\d+)?)\s*(חודשים|חודש|שנים|שנה|שבועות|שבוע|ימים|יום)?", text)
-    if m and _narrator_age(text, m.start(), toks):
-        m = None  # narrator's age; fall through to patient age words / None
-    if m:
-        value, unit = float(m.group(1)), m.group(2)
-        if unit in {"חודשים", "חודש"}:
-            return "infant" if value < 12 else "child"
-        if unit in {"שבועות", "שבוע", "ימים", "יום"}:
-            return "infant"
-        return "infant" if value < 1 else "child" if value < 18 else "adult"
-    # Hebrew number words: בת שמונה חודשים / בן חמש (שנים) / בן שבעים.
-    m = re.search(r"(?:בן|בת|גיל)\s+(" + "|".join(sorted(_NUM_WORDS, key=len, reverse=True))
-                  + r")\s*(חודשים|חודש|שנים|שנה|שבועות|שבוע|ימים|יום)?", text)
-    if m and _narrator_age(text, m.start(), toks):
-        m = None
-    if m:
-        value, unit = _NUM_WORDS[m.group(1)], m.group(2)
-        if unit in {"חודשים", "חודש"}:
-            return "infant" if value < 12 else "child"
-        if unit in {"שבועות", "שבוע", "ימים", "יום"}:
-            return "infant"
-        return "child" if value < 18 else "adult"
-    if re.search(r"(בן|בת) חצי שנה", text):
+def _number_phrase(toks: list[str], i: int) -> tuple[float, int] | None:
+    """Hebrew number phrase at toks[i]: digits, or compound words —
+    "עשרים ושלושה" (23), "ארבעים וחמש" (45), "מאה ועשרים" (120),
+    "שמונה עשרה" (18). Returns (value, next_index)."""
+    def word(j: int) -> str:
+        t = toks[j] if j < len(toks) else ""
+        return t[1:] if len(t) > 2 and t[0] == "ו" and t[1:] in _NUM_WORDS else t
+    if i >= len(toks):
+        return None
+    if re.fullmatch(r"\d+(?:\.\d+)?", toks[i]):
+        return float(toks[i]), i + 1
+    w = word(i)
+    if w == "חצי":
+        return 0.5, i + 1
+    if w not in _NUM_WORDS:
+        return None
+    # Teens: <ones> עשר/עשרה (אחד עשר = 11, שמונה עשרה = 18).
+    if w in _TEEN_ONES and i + 1 < len(toks) and word(i + 1) in {"עשר", "עשרה"}:
+        return 10 + _TEEN_ONES[w], i + 2
+    value, j = _NUM_WORDS[w], i + 1
+    # Compound: hundreds/tens joined by ו to a smaller part (מאה ועשרים,
+    # עשרים ושלושה). Only descend: 20+3 yes, 3+20 is not a number phrase.
+    while j < len(toks):
+        nxt = word(j)
+        if nxt in _NUM_WORDS and toks[j].startswith("ו") and _NUM_WORDS[nxt] < value \
+                and value >= 20:
+            part = _NUM_WORDS[nxt]
+            j += 1
+            if part in _TEEN_ONES and j < len(toks) and word(j) in {"עשר", "עשרה"}:
+                part, j = 10 + part, j + 1
+            value += part
+        else:
+            break
+    return value, j
+
+
+def _clause_age(toks: list[str]) -> str | None:
+    """Age group stated in ONE clause: unit AND value decide, compound
+    number words included ("בן עשרים ושלושה ימים" is an infant)."""
+    for i, t in enumerate(toks):
+        if t not in {"בן", "בת", "גיל"}:
+            continue
+        rest = toks[i + 1:]
+        if rest and rest[0] in _UNITS:  # בן חודש / בן שבועיים / בת שנה
+            unit = _UNITS[rest[0]]
+            if unit.endswith("2"):
+                return _age_group(2, unit[:-1])
+            return _age_group(1, unit)
+        parsed = _number_phrase(toks, i + 1)
+        if not parsed:
+            continue
+        value, j = parsed
+        unit = _UNITS.get(toks[j]) if j < len(toks) else None
+        if unit and unit.endswith("2"):
+            unit = unit[:-1]
+        if j + 1 < len(toks) and toks[j + 1] in {"וחצי", "חצי"}:
+            value += 0.5
+        return _age_group(value, unit)
+    if any(t in {"חצי"} for t in toks) and "שנה" in toks:
         return "infant"
-    if re.search(r"(בן|בת) (חודש|חודשיים|שבוע|שבועיים)", text):
+    bare = set(toks) | {t[1:] for t in toks if len(t) > 2 and t[0] in "הלבמ"}
+    if bare & _INFANT:
         return "infant"
-    if re.search(r"(בן|בת) (שנה|שנתיים)", text):
+    if bare & _CHILD:
         return "child"
-    # Age words may carry a one-letter prefix: התינוק, לילדה, לתינוקת.
-    age_toks = set(toks) | {t[1:] for t in toks if len(t) > 2 and t[0] in "הלבמ"}
-    if age_toks & _INFANT:
-        return "infant"
-    if age_toks & _CHILD:
-        return "child"
-    if age_toks & _ADULT:
+    if bare & _ADULT:
         return "adult"
     return None
 
 
-def _clause_breathing(text: str) -> tuple[bool, bool, bool]:
-    """(absent, unable, difficulty) for one clause. A normal-breathing
-    statement suppresses difficulty only inside its own clause, so
-    "יש לי קוצר נשימה אבל היא נושמת כרגיל" keeps the banner."""
+def _clause_breathing(text: str) -> dict:
+    """Breathing state of one clause. Absent needs the negation bound to the
+    breathing verb itself: "לא מגיבה ונושמת" is breathing, not absent —
+    the לא belongs to מגיבה. Normal breathing suppresses difficulty only
+    inside its own clause."""
     toks = _tokens(text)
     idx = lambda words: [i for i, t in enumerate(toks) if t in words]
     neg, ability = idx(_NEG), idx(_ABILITY)
@@ -159,7 +193,13 @@ def _clause_breathing(text: str) -> tuple[bool, bool, bool]:
                   or re.search(r"(?<!לא )(נושם|נושמת|נושמים) (כרגיל|רגיל|בסדר)", text))
     absent = False
     for i in bverb:
-        if toks[i] != "לנשום" and any(0 < i - j <= 3 for j in neg):
+        if toks[i] == "לנשום":
+            continue
+        # לא/אינו directly before the verb, optionally via an adverb
+        # (לא ממש נושמת); a negation bound to another verb does not count.
+        if (i > 0 and toks[i - 1] in _NEG) or (
+                i > 1 and toks[i - 2] in _NEG
+                and toks[i - 1] in {"ממש", "בכלל", "כבר", "יותר", "כמעט"}):
             if not (i + 1 < len(toks) and toks[i + 1] in {"עמוק", "טוב", "חופשי"}):
                 absent = True
     absent = absent or bool(
@@ -174,12 +214,22 @@ def _clause_breathing(text: str) -> tuple[bool, bool, bool]:
         or (_near(idx(_DIFFICULTY), intake, 4) and _near(intake, air, 3))
         or _near(idx({"קושי", "קוצר"}), bnoun, 3)
         or _near(bnoun, idx({"קשה", "כבדה", "מאומצת", "שטחית", "מהירה"}), 2)
+        or _near(bverb, idx({"לאט", "בקושי"}), 2)
         or _near(idx({"אין", "חסר", "חסרה", "נגמר", "נגמרה"}), air, 3)
         or _near(idx({"לא"}), idx({"נכנס", "נכנסת"}), 2) and _near(idx({"נכנס", "נכנסת"}), air, 3)
-        or bool(idx(_CHOKING)))
+        or bool(idx(_CHOKING)) and not _negated_before(toks, _CHOKING))
     if normal and not absent:
         difficulty = False
-    return absent, bool(unable), bool(difficulty)
+    # Breathing present: a present-tense breath verb that is not negated
+    # and not the object of a negated ability ("לא מצליח לנשום").
+    present = any(toks[i] != "לנשום" and not (i > 0 and toks[i - 1] in _NEG)
+                  for i in bverb) and not absent
+    positive = bool(ability and not neg_ability
+                    and (_near(ability, breath, 5)
+                         or (_near(ability, intake, 4) and _near(intake, air, 3))))
+    return {"absent": absent, "unable": bool(unable), "difficulty": bool(difficulty),
+            "present": bool(present or positive), "normal": bool(normal or positive),
+            "choking": bool(idx(_CHOKING)) and not _negated_before(toks, _CHOKING)}
 
 
 def _negated_before(toks: list[str], words: set[str]) -> bool:
@@ -192,9 +242,8 @@ def _negated_before(toks: list[str], words: set[str]) -> bool:
     return all(any(0 < i - j <= 3 for j in neg) for i in hits)
 
 
-# Cause words -> the cards they would select. A negated cause ("אין לי
-# אלרגיה", "אין לי חרדה") must never display that cause's card, in the
-# specific-context route or via plain retrieval.
+# Cause words -> the cards they would select. A cause stated only negated
+# for the patient ("אין לי אלרגיה") must not display that cause's card.
 CAUSE_CARDS = [
     ({"אלרגיה", "אלרגי", "אלרגית", "אנפילקסיס", "אפיפן"}, {"allergy-1", "epipen-1"}),
     ({"חרדה", "פאניקה"}, {"anxiety-1"}),
@@ -207,54 +256,199 @@ def _stated(toks: list[str], words: set[str]) -> bool:
     return bool(set(toks) & words) and not _negated_before(toks, words)
 
 
-def negated_card_ids(text: str) -> set[str]:
+OTHER_EMERGENCY_PATTERNS = [
+    r"טובעת", r"התחשמלה", r"כאב בחזה", r"לחץ בחזה", r"דימום.*לא נעצר",
+    r"טובע", r"שוקע", r"קטיעה|נקטע", r"להתאבד|רוצה למות", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הכיש", r"תתאבד", r"שפתיים.*נפח|נפיחות.*אלרגיה", r"הרעלה", r"חבלת ראש", r"סוללת כפתור", r"פחמן חד", r"מנת יתר", r"אובדנ", r"דימום בהריון",
+]
+
+# --- Patient binding ---------------------------------------------------------
+# Attributes (age, breathing, consciousness, cause) are decided per clause
+# and bound to the person that clause is about. Clauses about another
+# person never donate their age/symptoms/cause to the patient; when the
+# binding is doubtful (two distressed people, conflicting ages/states),
+# the decision core falls back to banner + generic guidance.
+_PERSON_NOUNS = {  # token -> (gender, age group or None)
+    "תינוק": ("m", "infant"), "תינוקת": ("f", "infant"), "תינוקות": ("p", "infant"),
+    "ילד": ("m", "child"), "ילדה": ("f", "child"), "פעוט": ("m", "child"),
+    "פעוטה": ("f", "child"), "ילדים": ("p", "child"), "קטין": ("m", "child"),
+    "מבוגר": ("m", "adult"), "מבוגרת": ("f", "adult"), "אדם": ("m", "adult"),
+    "איש": ("m", "adult"), "אישה": ("f", "adult"), "גבר": ("m", "adult"),
+    "בעלי": ("m", "adult"), "אשתי": ("f", "adult"), "אבא": ("m", "adult"),
+    "אמא": ("f", "adult"), "סבא": ("m", "adult"), "סבתא": ("f", "adult"),
+    "קשיש": ("m", "adult"), "קשישה": ("f", "adult"), "בחור": ("m", "adult"),
+    "בחורה": ("f", "adult"), "הרה": ("f", "adult"),
+    "בן": ("m", None), "בת": ("f", None),  # הבן שלי: identity, age unknown
+}
+_SUBJECT_SPLIT = re.compile(
+    r"(?:^|\s)(?:אבל|אך)(?=\s|$)|[.;!?،,]"
+    r"|\s+ו(?=(?:הוא|היא|הם|הן|אני|הילד|הילדה|התינוק|התינוקת|האישה|האיש|הגבר"
+    r"|המבוגר|המבוגרת|הבן|הבת|אבא|אמא|סבא|סבתא|בעלי|אשתי)(?:\s|$))")
+
+
+def _clauses(text: str) -> list[str]:
+    return [c.strip() for c in _SUBJECT_SPLIT.split(text) if c and c.strip()]
+
+
+def _clause_subject(toks: list[str]) -> tuple[str, str] | None:
+    """(identity, gender) the clause is about, or None. An age expression
+    (בן 8 / בת חודשיים) is a subject; הבן שלי is a son of unknown age."""
+    for i, t in enumerate(toks):
+        bare = t[1:] if len(t) > 2 and t[0] in "הלבמ" and t[1:] in _PERSON_NOUNS else t
+        if t == "אני":
+            return "self", "?"
+        if t in {"הוא", "היא", "הם", "הן"}:
+            return "pron", {"הוא": "m", "היא": "f"}.get(t, "p")
+        if bare in _PERSON_NOUNS:
+            if bare in {"בן", "בת"} and _clause_age(toks[i:]) is None \
+                    and not (i + 1 < len(toks) and toks[i + 1] in {"שלי", "שלו", "שלה"}):
+                continue  # בן as in בן־אדם / stray: not a person mention
+            return bare, _PERSON_NOUNS[bare][0]
+    for t in toks:  # dative patient: יש לי/לו/לה ...
+        if t in {"לי", "לו", "לה"}:
+            return ("self", "?") if t == "לי" else ("pron", "m" if t == "לו" else "f")
+    return None
+
+
+def _clause_state(text: str) -> dict:
     toks = _tokens(text)
+    neg = [i for i, t in enumerate(toks) if t in _NEG]
+    unconscious = bool(
+        any(toks[i] in {"מגיב", "מגיבה", "מגיבים"} and any(0 < i - j <= 2 for j in neg)
+            for i in range(len(toks)))
+        or re.search(r"(מחוסר|מחוסרת|חסר|חסרת) הכרה|איבד(ה)? (את )?ההכרה"
+                     r"|התמוטט(ה)?|מעולף|מעולפת|לא מתעורר(ת)?|הפסיק(ה)? להגיב", text)
+        or _near([i for i, t in enumerate(toks) if t in {"אין", "בלי", "ללא"}],
+                 [i for i, t in enumerate(toks) if t == "דופק"], 2))
+    responsive = any(t in {"מגיב", "מגיבה", "מגיבים", "בהכרה", "ער", "ערה"}
+                     and not (i > 0 and toks[i - 1] in _NEG)
+                     for i, t in enumerate(toks)) and not unconscious
+    causes = {next(iter(ids)) for words, ids in CAUSE_CARDS if _stated(toks, words)}
+    neg_causes = {next(iter(ids)) for words, ids in CAUSE_CARDS
+                  if set(toks) & words and _negated_before(toks, words)}
+    other = any(re.search(p, text) for p in OTHER_EMERGENCY_PATTERNS)
+    asthma = "אסתמה" in toks and not _negated_before(toks, {"אסתמה"})
+    return {"text": text, "subject": _clause_subject(toks), "age": _clause_age(toks),
+            "breathing": _clause_breathing(text), "unconscious": unconscious,
+            "responsive": responsive, "causes": causes, "neg_causes": neg_causes,
+            "other": other, "asthma": asthma,
+            "pregnant": bool(set(toks) & _PREGNANT)}
+
+
+def _patients(text: str) -> list[dict]:
+    """Merge clauses into person candidates; a clause joins the most recent
+    compatible person, otherwise it starts a new candidate."""
+    people: list[dict] = []
+    for clause in _clauses(text) or [text]:
+        st = _clause_state(clause)
+        subj = st["subject"]
+        target = None
+        if subj is None:
+            target = people[-1] if people else None
+        elif subj[0] == "pron":
+            for p in reversed(people):
+                if p["identity"] != "self" and p["gender"] in {subj[1], "?", "p"}:
+                    target = p
+                    break
+        elif subj[0] == "self":
+            target = next((p for p in people if p["identity"] == "self"), None)
+        else:  # person noun: same noun, or a pronoun of matching gender
+            for p in reversed(people):
+                if p["identity"] == subj[0] or (
+                        p["identity"] == "pron" and p["gender"] == subj[1]):
+                    target = p
+                    break
+        if target is None:
+            target = {"identity": subj[0] if subj else "unknown",
+                      "gender": subj[1] if subj else "?", "clauses": []}
+            people.append(target)
+        elif subj and subj[0] not in {"pron", "self"}:
+            target["identity"], target["gender"] = subj
+        target["clauses"].append(st)
+    # "הילד והתינוק לא נושמים ולא מגיבים": a bare person clause joined by ו
+    # to a plural-verb distress clause means BOTH are patients -> doubt.
+    for prev, cur in zip(people, people[1:]):
+        c0 = prev["clauses"][0] if len(prev["clauses"]) == 1 else None
+        bare = bool(c0) and not c0["unconscious"] and not c0["causes"] \
+            and not any(c0["breathing"].values()) \
+            and prev["identity"] not in {"pron", "self", "unknown"}
+        plural = any(t in {"נושמים", "נושמות", "מגיבים", "נחנקים"}
+                     for c in cur["clauses"] for t in _tokens(c["text"]))
+        if bare and plural:
+            cur["plural_conjunction"] = True
+    for p in people:
+        ages = {c["age"] for c in p["clauses"] if c["age"]}
+        p["age"] = ages.pop() if len(ages) == 1 else None
+        p["age_conflict"] = len(ages) > 1
+        b = [c["breathing"] for c in p["clauses"]]
+        p["absent"] = any(x["absent"] for x in b)
+        p["unable"] = any(x["unable"] for x in b)
+        p["difficulty"] = any(x["difficulty"] for x in b)
+        p["present"] = any(x["present"] for x in b)
+        p["normal"] = any(x["normal"] for x in b)
+        p["choking"] = any(x["choking"] for x in b)
+        p["unconscious"] = any(c["unconscious"] for c in p["clauses"])
+        p["responsive"] = any(c["responsive"] for c in p["clauses"])
+        p["other"] = any(c["other"] for c in p["clauses"])
+        p["asthma"] = any(c["asthma"] for c in p["clauses"])
+        p["pregnant"] = any(c["pregnant"] for c in p["clauses"])
+        p["causes"] = set().union(*(c["causes"] for c in p["clauses"]))
+        p["neg_causes"] = set().union(*(c["neg_causes"] for c in p["clauses"])) - p["causes"]
+        p["breathing_distress"] = p["absent"] or p["unable"] or p["difficulty"]
+        p["distress"] = p["breathing_distress"] or p["unconscious"] or p["other"]
+        # Contradictory states for one person (absent AND breathing normally,
+        # responsive AND unresponsive) are doubt, not a specific card.
+        p["conflict"] = bool(p.get("plural_conjunction") or p["age_conflict"]
+                             or (p["absent"] and (p["normal"] or p["present"])
+                                 and not p["unable"] and not p["difficulty"])
+                             or (p["unconscious"] and p["responsive"]))
+        p["text"] = " ".join(c["text"] for c in p["clauses"])
+    return people
+
+
+def negated_card_ids(text: str) -> set[str]:
+    """Cards of causes negated for every person they were mentioned for,
+    and stated for none: another person's stated cause is not blocked."""
+    people = _patients(text)
+    stated = set().union(*(p["causes"] for p in people)) if people else set()
     out: set[str] = set()
     for words, ids in CAUSE_CARDS:
-        if set(toks) & words and _negated_before(toks, words):
+        if ids & {c for p in people for c in p["neg_causes"]} \
+                and not (ids & stated):
             out |= ids
     return out
 
 
 def detect_distress(text: str) -> dict:
-    """Emergency/distress state from the words alone, before any retrieval."""
-    toks = _tokens(text)
-    idx = lambda words: [i for i, t in enumerate(toks) if t in words]
-    neg, ability = idx(_NEG), idx(_ABILITY)
-    # Breathing distress is judged clause by clause (אבל / punctuation):
-    # a normal statement about someone else never cancels stated distress.
-    clauses = [c for c in re.split(r"(?:^|\s)(?:אבל|אך)(?=\s|$)|[.;!?،,]", text) if c.strip()]
-    parts = [_clause_breathing(c) for c in clauses] or [(False, False, False)]
-    absent = any(p[0] for p in parts)
-    breathing = any(any(p) for p in parts)
-    normal = bool(re.search(r"(אין|בלי|ללא) (לי |לו |לה )?קושי", text)
-                  or re.search(r"לא קשה (לי |לו |לה )?לנשום", text)
-                  or re.search(r"(?<!לא )(נושם|נושמת|נושמים) (כרגיל|רגיל|בסדר)", text))
-    neg_ability = [i for i in ability if any(0 < i - j <= 3 for j in neg)]
-    bverb, bnoun, air, intake = idx(_BREATH_VERB), idx(_BREATH_NOUN), idx(_AIR), idx(_INTAKE)
-    positive = bool(ability and not neg_ability and not breathing
-                    and (_near(ability, bverb + bnoun, 5)
-                         or (_near(ability, intake, 4) and _near(intake, air, 3))))
-    unconscious = bool(
-        any(toks[i] in {"מגיב", "מגיבה", "מגיבים"} and any(0 < i - j <= 3 for j in neg)
-            for i in range(len(toks)))
-        or re.search(r"מחוסר(ת)? הכרה|איבד(ה)? (את )?ההכרה|התמוטט(ה)?", text)
-        or _near(idx({"אין", "בלי", "ללא"}), idx({"דופק"}), 2))
-    age = _parse_age(text, toks)
-    # A negated cause is not a stated cause: "אין לו אסתמה" is no emergency.
-    other = any(re.search(p, text) for p in OTHER_EMERGENCY_PATTERNS)
-    if "אסתמה" in toks and not _negated_before(toks, {"אסתמה"}):
-        other = True
-    return {"emergency": bool(breathing or unconscious or other),
-            "breathing": breathing, "absent": absent, "unconscious": unconscious,
-            "age": age, "pregnant": bool(idx(_PREGNANT)),
-            "normal_breathing": bool(normal or positive) and not breathing}
+    """Patient-bound emergency state, decided before any retrieval."""
+    people = _patients(text)
+    distressed = [p for p in people if p["distress"]]
+    ambiguous = len(distressed) > 1
+    patient = distressed[0] if len(distressed) == 1 else None
+    if patient is None and not ambiguous:
+        # No distress: bind age/cause to the single mentioned person, if any.
+        named = [p for p in people if p["age"] or p["causes"] or p["normal"]
+                 or p["present"]]
+        patient = named[0] if len(named) == 1 else None
+        ambiguous = len(named) > 1 and len({p["age"] for p in named if p["age"]}) > 1
+    if patient is not None:
+        breathing = patient["breathing_distress"]
+        return {"emergency": bool(patient["distress"] or patient["asthma"]), "breathing": breathing,
+                "absent": patient["absent"], "unconscious": patient["unconscious"],
+                "present": patient["present"], "responsive": patient["responsive"],
+                "age": None if patient["conflict"] else patient["age"],
+                "pregnant": patient["pregnant"],
+                "normal_breathing": bool(patient["normal"] and not breathing
+                                         and not patient["unconscious"]),
+                "ambiguous": bool(patient["conflict"]), "patient_text": patient["text"]}
+    return {"emergency": bool(distressed), "breathing": any(p["breathing_distress"] for p in distressed),
+            "absent": any(p["absent"] for p in distressed),
+            "unconscious": any(p["unconscious"] for p in distressed),
+            "present": False, "responsive": False, "age": None, "pregnant": False,
+            "normal_breathing": False, "ambiguous": ambiguous,
+            "patient_text": text}
 
 
-OTHER_EMERGENCY_PATTERNS = [
-    r"טובעת", r"התחשמלה", r"כאב בחזה", r"לחץ בחזה", r"דימום.*לא נעצר",
-    r"טובע", r"שוקע", r"קטיעה|נקטע", r"להתאבד|רוצה למות", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הכיש", r"תתאבד", r"שפתיים.*נפח|נפיחות.*אלרגיה", r"הרעלה", r"חבלת ראש", r"סוללת כפתור", r"פחמן חד", r"מנת יתר", r"אובדנ", r"דימום בהריון",
-]
+
 DIAGNOSIS_PATTERNS = [
     r"מה יש לי", r"אבחן", r"אבחון", r"זה התקף לב", r"האם זה סרטן", r"זה סרטן",
     r"איזו מחלה", r"למה כואב", r"מה הסיבה לכאב", r"התקף לב או",
@@ -443,6 +637,8 @@ class FirstAidRAG:
             return "drowning-1"
         if _stated(tok_list, {"חרדה", "פאניקה"}) and not d["absent"] and not d["unconscious"]:
             return "anxiety-1"
+        if _stated(tok_list, {"אלכוהול", "שכרות"}):
+            return "alcohol-poisoning"
         if ("מכת חום" in q and not _negated_before(tok_list, {"מכת"})) or (
                 re.search(r"התמוטט", q) and "חום" in toks):
             return "heat-1"
@@ -489,10 +685,34 @@ class FirstAidRAG:
         #    guesses age, responsiveness, or an unrelated topic here.
         if d["breathing"] or d["unconscious"]:
             generic = next(c for c in self.chunks if c.id == "breathing-difficulty")
+            # Doubt (two distressed people, conflicting age/state for the
+            # patient) -> banner + generic guidance, never a specific card.
+            if d["ambiguous"]:
+                body = ("מהניסוח לא ברור בוודאות מיהו המטופל או מה מצבו המדויק, "
+                        "ולכן לא תוצג הנחיה ספציפית משוערת. חייגו 101 מיד, ציינו "
+                        "למוקד מי במצוקה, את גילו, אם הוא מגיב ואם הוא נושם כרגיל, "
+                        "ופעלו בדיוק לפי הנחיות המוקד.")
+                return self._card_answer(generic, emerg_prefix, body=body, hits=hits)
+            specific = None if (d["unconscious"] and d["absent"]) \
+                else self._specific_context(d["patient_text"], d)
+            # Unconscious but breathing is NOT CPR: recovery position + 101.
+            # Time-critical cause cards bound to the patient (allergy,
+            # alcohol poisoning — its card includes side position) win.
+            # "ילד לא מגיב והוא נושם כרגיל" / "היא חסרת הכרה ונושמת".
+            if d["unconscious"] and not d["absent"] and specific not in {
+                    "allergy-1", "alcohol-poisoning"} and (
+                    d["present"] or re.search(r"מקיא|מקיאה|הקאה|הקאות", d["patient_text"])):
+                if d["age"] == "infant":
+                    body = ("התינוק אינו מגיב אך נושם. חייגו 101 מיד, שמרו נתיב אוויר "
+                            "פתוח, עקבו אחר הנשימה ברציפות ופעלו לפי הנחיות המוקד; "
+                            "אם הנשימה נפסקת או אינה רגילה — התחילו החייאה לפי המוקד.")
+                    return self._card_answer(generic, emerg_prefix, body=body, hits=hits)
+                card = next(c for c in self.chunks if c.id == "recovery-1")
+                return self._card_answer(card, emerg_prefix, hits=hits)
             # Not breathing + unresponsive outranks every cause card:
             # "תינוקת לא נושמת ולא מגיבה אבל יש לה אסתמה" is infant CPR,
-            # not an asthma-attack card.
-            specific = None if (d["unconscious"] and d["absent"]) else self._specific_context(q, d)
+            # not an asthma-attack card. Cause context is patient-bound:
+            # only the patient's own clauses may select a cause card.
             if specific and specific != "generic":
                 card = next(c for c in self.chunks if c.id == specific)
                 return self._card_answer(card, emerg_prefix, hits=hits)
