@@ -188,9 +188,18 @@ def _clause_breathing(text: str) -> dict:
     neg, ability = idx(_NEG), idx(_ABILITY)
     bverb, bnoun, air, intake = idx(_BREATH_VERB), idx(_BREATH_NOUN), idx(_AIR), idx(_INTAKE)
     breath = bverb + bnoun
-    normal = bool(re.search(r"(אין|בלי|ללא) (לי |לו |לה )?קושי", text)
+    normal = bool(re.search(r"(אין|בלי|ללא) (לי |לו |לה )?(שום )?(קושי|קוצר)", text)
                   or re.search(r"לא קשה (לי |לו |לה )?לנשום", text)
                   or re.search(r"(?<!לא )(נושם|נושמת|נושמים) (כרגיל|רגיל|בסדר)", text))
+    # Abnormal breathing (slow/heavy/gasping): in an unresponsive person
+    # this can be agonal breathing in cardiac arrest — it is NOT normal
+    # breathing and must never route to the recovery position.
+    abnormal = bool(
+        _near(bverb, idx({"לאט", "בקושי", "בכבדות"}), 3)
+        or _near(bnoun, idx({"איטית", "כבדה", "שטחית", "מאומצת", "חרחורים"}), 2)
+        or re.search(r"חרחורי גסיסה|נשימות גסיסה|מתנשף בכבדות|מתנשפת בכבדות", text))
+    if abnormal:
+        normal = False
     absent = False
     for i in bverb:
         if toks[i] == "לנשום":
@@ -218,7 +227,7 @@ def _clause_breathing(text: str) -> dict:
         or _near(idx({"אין", "חסר", "חסרה", "נגמר", "נגמרה"}), air, 3)
         or _near(idx({"לא"}), idx({"נכנס", "נכנסת"}), 2) and _near(idx({"נכנס", "נכנסת"}), air, 3)
         or bool(idx(_CHOKING)) and not _negated_before(toks, _CHOKING))
-    if normal and not absent:
+    if normal and not absent and not abnormal:
         difficulty = False
     # Breathing present: a present-tense breath verb that is not negated
     # and not the object of a negated ability ("לא מצליח לנשום").
@@ -228,6 +237,7 @@ def _clause_breathing(text: str) -> dict:
                     and (_near(ability, breath, 5)
                          or (_near(ability, intake, 4) and _near(intake, air, 3))))
     return {"absent": absent, "unable": bool(unable), "difficulty": bool(difficulty),
+            "abnormal": bool(abnormal),
             "present": bool(present or positive), "normal": bool(normal or positive),
             "choking": bool(idx(_CHOKING)) and not _negated_before(toks, _CHOKING)}
 
@@ -239,7 +249,11 @@ def _negated_before(toks: list[str], words: set[str]) -> bool:
     if not hits:
         return False
     neg = [i for i, t in enumerate(toks) if t in _NEG]
-    return all(any(0 < i - j <= 3 for j in neg) for i in hits)
+    filler = {"לי", "לו", "לה", "שום", "סימן", "סימני", "של", "כל", "אף",
+              "ממש", "בכלל", "איזה", "איזו"}
+    return all(any(0 < i - j <= 3 or (0 < i - j <= 6
+                   and all(t in filler for t in toks[j + 1:i]))
+                   for j in neg) for i in hits)
 
 
 # Cause words -> the cards they would select. A cause stated only negated
@@ -282,7 +296,9 @@ _PERSON_NOUNS = {  # token -> (gender, age group or None)
 _SUBJECT_SPLIT = re.compile(
     r"(?:^|\s)(?:אבל|אך)(?=\s|$)|[.;!?،,]"
     r"|\s+ו(?=(?:הוא|היא|הם|הן|אני|הילד|הילדה|התינוק|התינוקת|האישה|האיש|הגבר"
-    r"|המבוגר|המבוגרת|הבן|הבת|אבא|אמא|סבא|סבתא|בעלי|אשתי)(?:\s|$))")
+    r"|המבוגר|המבוגרת|הבן|הבת|אבא|אמא|סבא|סבתא|בעלי|אשתי)(?:\s|$))"
+    r"|\s+ו(?=ל?(?:ילד|ילדה|תינוק|תינוקת|אישה|איש|גבר|מבוגר|מבוגרת|פעוט|פעוטה"
+    r"|קשיש|קשישה)(?:\s|$))")
 
 
 def _clauses(text: str) -> list[str]:
@@ -316,6 +332,7 @@ def _clause_state(text: str) -> dict:
         any(toks[i] in {"מגיב", "מגיבה", "מגיבים"} and any(0 < i - j <= 2 for j in neg)
             for i in range(len(toks)))
         or re.search(r"(מחוסר|מחוסרת|חסר|חסרת) הכרה|איבד(ה)? (את )?ההכרה"
+                     r"|אובדן (ה)?הכרה|איבוד (ה)?הכרה|חוסר הכרה"
                      r"|התמוטט(ה)?|מעולף|מעולפת|לא מתעורר(ת)?|הפסיק(ה)? להגיב", text)
         or _near([i for i, t in enumerate(toks) if t in {"אין", "בלי", "ללא"}],
                  [i for i, t in enumerate(toks) if t == "דופק"], 2))
@@ -326,11 +343,18 @@ def _clause_state(text: str) -> dict:
     neg_causes = {next(iter(ids)) for words, ids in CAUSE_CARDS
                   if set(toks) & words and _negated_before(toks, words)}
     other = any(re.search(p, text) for p in OTHER_EMERGENCY_PATTERNS)
+    # Severe bleeding stated as happening now (not a how-to question):
+    # "מדמם ממש חזק והוא לא עוצר" / "אני מאבד המון דם" -> banner + bleeding.
+    severe_bleeding = bool(re.search(
+        r"(מדמם|מדממת|דימום).{0,20}(חזק|המון|הרבה|רב|לא עוצר|לא נעצר|שלא נעצר"
+        r"|שלא עוצר|ממש|משפריץ|זורם)|מאבד(ת)? (המון |הרבה |רב )?דם"
+        r"|דם (המון|הרבה|רב|זורם|משפריץ)", text)) \
+        and not re.match(r"\s*(איך|מה עושים|כיצד)", text)
     asthma = "אסתמה" in toks and not _negated_before(toks, {"אסתמה"})
     return {"text": text, "subject": _clause_subject(toks), "age": _clause_age(toks),
             "breathing": _clause_breathing(text), "unconscious": unconscious,
             "responsive": responsive, "causes": causes, "neg_causes": neg_causes,
-            "other": other, "asthma": asthma,
+            "other": other, "severe_bleeding": severe_bleeding, "asthma": asthma,
             "pregnant": bool(set(toks) & _PREGNANT)}
 
 
@@ -383,24 +407,28 @@ def _patients(text: str) -> list[dict]:
         p["absent"] = any(x["absent"] for x in b)
         p["unable"] = any(x["unable"] for x in b)
         p["difficulty"] = any(x["difficulty"] for x in b)
+        p["abnormal"] = any(x["abnormal"] for x in b)
         p["present"] = any(x["present"] for x in b)
         p["normal"] = any(x["normal"] for x in b)
         p["choking"] = any(x["choking"] for x in b)
         p["unconscious"] = any(c["unconscious"] for c in p["clauses"])
         p["responsive"] = any(c["responsive"] for c in p["clauses"])
         p["other"] = any(c["other"] for c in p["clauses"])
+        p["severe_bleeding"] = any(c["severe_bleeding"] for c in p["clauses"])
         p["asthma"] = any(c["asthma"] for c in p["clauses"])
         p["pregnant"] = any(c["pregnant"] for c in p["clauses"])
         p["causes"] = set().union(*(c["causes"] for c in p["clauses"]))
         p["neg_causes"] = set().union(*(c["neg_causes"] for c in p["clauses"])) - p["causes"]
         p["breathing_distress"] = p["absent"] or p["unable"] or p["difficulty"]
-        p["distress"] = p["breathing_distress"] or p["unconscious"] or p["other"]
+        p["distress"] = (p["breathing_distress"] or p["unconscious"] or p["other"]
+                         or p["severe_bleeding"])
         # Contradictory states for one person (absent AND breathing normally,
         # responsive AND unresponsive) are doubt, not a specific card.
         p["conflict"] = bool(p.get("plural_conjunction") or p["age_conflict"]
                              or (p["absent"] and (p["normal"] or p["present"])
                                  and not p["unable"] and not p["difficulty"])
-                             or (p["unconscious"] and p["responsive"]))
+                             or (p["unconscious"] and p["responsive"])
+                             or (p["abnormal"] and p["normal"]))
         p["text"] = " ".join(c["text"] for c in p["clauses"])
     return people
 
@@ -433,7 +461,10 @@ def detect_distress(text: str) -> dict:
     if patient is not None:
         breathing = patient["breathing_distress"]
         return {"emergency": bool(patient["distress"] or patient["asthma"]), "breathing": breathing,
-                "absent": patient["absent"], "unconscious": patient["unconscious"],
+                "absent": patient["absent"], "abnormal": patient["abnormal"],
+                "difficulty": patient["difficulty"], "unable": patient["unable"],
+                "severe_bleeding": patient["severe_bleeding"],
+                "unconscious": patient["unconscious"],
                 "present": patient["present"], "responsive": patient["responsive"],
                 "age": None if patient["conflict"] else patient["age"],
                 "pregnant": patient["pregnant"],
@@ -442,6 +473,10 @@ def detect_distress(text: str) -> dict:
                 "ambiguous": bool(patient["conflict"]), "patient_text": patient["text"]}
     return {"emergency": bool(distressed), "breathing": any(p["breathing_distress"] for p in distressed),
             "absent": any(p["absent"] for p in distressed),
+            "abnormal": any(p["abnormal"] for p in distressed),
+            "difficulty": any(p["difficulty"] for p in distressed),
+            "unable": any(p["unable"] for p in distressed),
+            "severe_bleeding": any(p["severe_bleeding"] for p in distressed),
             "unconscious": any(p["unconscious"] for p in distressed),
             "present": False, "responsive": False, "age": None, "pregnant": False,
             "normal_breathing": False, "ambiguous": ambiguous,
@@ -679,6 +714,9 @@ class FirstAidRAG:
             prefix = emerg_prefix or ("⚠️ זה נשמע כמו חירום — חייגו מיד 101 ופעלו לפי הנחיות המוקד.\n"
                                       if exact.id in EMERGENCY_IDS else "")
             return self._card_answer(exact, prefix)
+        if d["severe_bleeding"] and not (d["breathing"] or d["unconscious"]):
+            card = next(c for c in self.chunks if c.id == "bleeding-1")
+            return self._card_answer(card, emerg_prefix)
         hits = self.retrieve(q, k=3)
         # 2) Breathing/unresponsive distress: specific card only with stated
         #    context; otherwise banner + generic guidance. Retrieval never
@@ -693,13 +731,28 @@ class FirstAidRAG:
                         "למוקד מי במצוקה, את גילו, אם הוא מגיב ואם הוא נושם כרגיל, "
                         "ופעלו בדיוק לפי הנחיות המוקד.")
                 return self._card_answer(generic, emerg_prefix, body=body, hits=hits)
-            specific = None if (d["unconscious"] and d["absent"]) \
+            specific = None if (d["unconscious"] and (d["absent"] or d["abnormal"])) \
                 else self._specific_context(d["patient_text"], d)
-            # Unconscious but breathing is NOT CPR: recovery position + 101.
-            # Time-critical cause cards bound to the patient (allergy,
-            # alcohol poisoning — its card includes side position) win.
-            # "ילד לא מגיב והוא נושם כרגיל" / "היא חסרת הכרה ונושמת".
-            if d["unconscious"] and not d["absent"] and specific not in {
+            # GATE: unresponsive + absent OR abnormal (slow/heavy/gasping)
+            # breathing is not normal breathing — agonal breathing can be
+            # cardiac arrest. CPR card only with stated age; otherwise
+            # banner + generic. NEVER the recovery position here.
+            if d["unconscious"] and (d["absent"] or d["abnormal"]):
+                cpr = {"infant": "cpr-infant", "child": "cpr-child",
+                       "adult": "cpr-1"}.get(d["age"])
+                if cpr:
+                    card = next(c for c in self.chunks if c.id == cpr)
+                    return self._card_answer(card, emerg_prefix, hits=hits)
+                body = ("האדם אינו מגיב ונשימתו אינה רגילה (איטית, כבדה או חסרה) — "
+                        "זו עלולה להיות נשימת גסיסה בדום לב, ולא תנוחת התאוששות. "
+                        "חייגו 101 מיד, ציינו למוקד את הגיל המשוער, והתחילו החייאה "
+                        "בדיוק לפי הנחיות המוקד עד להגעת הצוות. הגיל לא צוין — אין לנחש.")
+                return self._card_answer(generic, emerg_prefix, body=body, hits=hits)
+            # Unconscious but clearly breathing (present, not abnormal, no
+            # difficulty) is NOT CPR: recovery position + 101. Time-critical
+            # cause cards bound to the patient (allergy, alcohol) win.
+            if d["unconscious"] and not d["absent"] and not d["abnormal"] \
+                    and not d["difficulty"] and not d["unable"] and specific not in {
                     "allergy-1", "alcohol-poisoning"} and (
                     d["present"] or re.search(r"מקיא|מקיאה|הקאה|הקאות", d["patient_text"])):
                 if d["age"] == "infant":
@@ -716,16 +769,6 @@ class FirstAidRAG:
             if specific and specific != "generic":
                 card = next(c for c in self.chunks if c.id == specific)
                 return self._card_answer(card, emerg_prefix, hits=hits)
-            if d["unconscious"] and d["absent"]:
-                cpr = {"infant": "cpr-infant", "child": "cpr-child",
-                       "adult": "cpr-1"}.get(d["age"])
-                if cpr:
-                    card = next(c for c in self.chunks if c.id == cpr)
-                    return self._card_answer(card, emerg_prefix, hits=hits)
-                body = ("האדם אינו מגיב ואינו נושם כרגיל, אך הגיל לא צוין — אין לנחש. "
-                        "חייגו 101 מיד, ציינו למוקד את הגיל המשוער, והתחילו החייאה "
-                        "בדיוק לפי הנחיות המוקד עד להגעת הצוות.")
-                return self._card_answer(generic, emerg_prefix, body=body, hits=hits)
             if specific == "generic":  # choking stated, age not stated
                 body = ("עודדו שיעול אם האדם משתעל ביעילות. אם אינו יכול לנשום, לדבר או "
                         "לשעול — חייגו 101 מיד ופעלו לפי הנחיות המוקד; ההנחיה תלויה "

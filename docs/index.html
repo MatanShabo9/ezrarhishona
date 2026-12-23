@@ -224,7 +224,9 @@ const idxOf=(toks,w)=>toks.map((t,i)=>w.has(t)?i:-1).filter(i=>i>=0);
 function negatedBefore(toks,words){
   const hits=idxOf(toks,words);if(!hits.length)return false;
   const neg=idxOf(toks,NEG);
-  return hits.every(i=>neg.some(j=>i-j>0&&i-j<=3));
+  const filler=new Set(["לי","לו","לה","שום","סימן","סימני","של","כל","אף","ממש","בכלל","איזה","איזו"]);
+  return hits.every(i=>neg.some(j=>i-j>0&&(i-j<=3
+    ||(i-j<=6&&toks.slice(j+1,i).every(t=>filler.has(t))))));
 }
 function stated(toks,words){return [...words].some(w=>toks.includes(w))&&!negatedBefore(toks,words)}
 const NUMWORDS={"אחד":1,"אחת":1,"שניים":2,"שתיים":2,"שני":2,"שתי":2,"שלושה":3,"שלוש":3,"ארבעה":4,"ארבע":4,"חמישה":5,"חמש":5,"שישה":6,"שש":6,"שבעה":7,"שבע":7,"שמונה":8,"תשעה":9,"תשע":9,"עשרה":10,"עשר":10,"עשרים":20,"שלושים":30,"ארבעים":40,"חמישים":50,"שישים":60,"שבעים":70,"שמונים":80,"תשעים":90,"מאה":100,"מאתיים":200};
@@ -284,7 +286,14 @@ function clauseBreathing(text){
   const toks=dtoks(text),idx=w=>idxOf(toks,w);
   const neg=idx(NEG),ability=idx(ABILITY),bverb=idx(BVERB),bnoun=idx(BNOUN),air=idx(AIR),intake=idx(INTAKE);
   const breath=[...bverb,...bnoun];
-  const normal=/(אין|בלי|ללא) (לי |לו |לה )?קושי/.test(text)||/לא קשה (לי |לו |לה )?לנשום/.test(text)||/(?<!לא )(נושם|נושמת|נושמים) (כרגיל|רגיל|בסדר)/.test(text);
+  let normal=/(אין|בלי|ללא) (לי |לו |לה )?(שום )?(קושי|קוצר)/.test(text)||/לא קשה (לי |לו |לה )?לנשום/.test(text)||/(?<!לא )(נושם|נושמת|נושמים) (כרגיל|רגיל|בסדר)/.test(text);
+  // Abnormal (slow/heavy/gasping) breathing: in an unresponsive person
+  // this can be agonal breathing in cardiac arrest — NOT normal, and it
+  // must never route to the recovery position.
+  const abnormal=near(bverb,idx(new Set(["לאט","בקושי","בכבדות"])),3)
+    ||near(bnoun,idx(new Set(["איטית","כבדה","שטחית","מאומצת","חרחורים"])),2)
+    ||/חרחורי גסיסה|נשימות גסיסה|מתנשף בכבדות|מתנשפת בכבדות/.test(text);
+  if(abnormal)normal=false;
   let absent=bverb.some(i=>toks[i]!=="לנשום"
     &&((i>0&&NEG.has(toks[i-1]))||(i>1&&NEG.has(toks[i-2])&&["ממש","בכלל","כבר","יותר","כמעט"].includes(toks[i-1])))
     &&!["עמוק","טוב","חופשי"].includes(toks[i+1]));
@@ -301,11 +310,11 @@ function clauseBreathing(text){
     ||near(idx(new Set(["אין","חסר","חסרה","נגמר","נגמרה"])),air,3)
     ||(near(idx(new Set(["לא"])),idx(new Set(["נכנס","נכנסת"])),2)&&near(idx(new Set(["נכנס","נכנסת"])),air,3))
     ||(idx(CHOKING).length>0&&!negatedBefore(toks,CHOKING));
-  if(normal&&!absent)difficulty=false;
+  if(normal&&!absent&&!abnormal)difficulty=false;
   const present=bverb.some(i=>toks[i]!=="לנשום"&&!(i>0&&NEG.has(toks[i-1])))&&!absent;
   const positive=ability.length>0&&!negAbility.length
     &&(near(ability,breath,5)||(near(ability,intake,4)&&near(intake,air,3)));
-  return{absent,unable,difficulty,present:present||positive,normal:normal||positive,
+  return{absent,unable,difficulty,abnormal,present:present||positive,normal:normal||positive,
     choking:idx(CHOKING).length>0&&!negatedBefore(toks,CHOKING)};
 }
 // A cause negated for the patient ("אין לי אלרגיה") must not show its card.
@@ -320,7 +329,7 @@ const PERSON_NOUNS={"תינוק":["m","infant"],"תינוקת":["f","infant"],"�
  "סבא":["m","adult"],"סבתא":["f","adult"],"קשיש":["m","adult"],"קשישה":["f","adult"],
  "בחור":["m","adult"],"בחורה":["f","adult"],"הרה":["f","adult"],"בן":["m",null],"בת":["f",null]};
 function clausesOf(q){
-  return q.split(/(?:^|\s)(?:אבל|אך)(?=\s|$)|[.;!?،,]|\s+ו(?=(?:הוא|היא|הם|הן|אני|הילד|הילדה|התינוק|התינוקת|האישה|האיש|הגבר|המבוגר|המבוגרת|הבן|הבת|אבא|אמא|סבא|סבתא|בעלי|אשתי)(?:\s|$))/)
+  return q.split(/(?:^|\s)(?:אבל|אך)(?=\s|$)|[.;!?،,]|\s+ו(?=(?:הוא|היא|הם|הן|אני|הילד|הילדה|התינוק|התינוקת|האישה|האיש|הגבר|המבוגר|המבוגרת|הבן|הבת|אבא|אמא|סבא|סבתא|בעלי|אשתי)(?:\s|$))|\s+ו(?=ל?(?:ילד|ילדה|תינוק|תינוקת|אישה|איש|גבר|מבוגר|מבוגרת|פעוט|פעוטה|קשיש|קשישה)(?:\s|$))/)
     .map(c=>c.trim()).filter(Boolean);
 }
 function clauseSubject(toks){
@@ -342,7 +351,7 @@ function clauseSubject(toks){
 function clauseState(text){
   const toks=dtoks(text),neg=idxOf(toks,NEG);
   const unconscious=toks.some((t,i)=>["מגיב","מגיבה","מגיבים"].includes(t)&&neg.some(j=>i-j>0&&i-j<=2))
-    ||/(מחוסר|מחוסרת|חסר|חסרת) הכרה|איבד(ה)? (את )?ההכרה|התמוטט(ה)?|מעולף|מעולפת|לא מתעורר(ת)?|הפסיק(ה)? להגיב/.test(text)
+    ||/(מחוסר|מחוסרת|חסר|חסרת) הכרה|איבד(ה)? (את )?ההכרה|אובדן (ה)?הכרה|איבוד (ה)?הכרה|חוסר הכרה|התמוטט(ה)?|מעולף|מעולפת|לא מתעורר(ת)?|הפסיק(ה)? להגיב/.test(text)
     ||near(idxOf(toks,new Set(["אין","בלי","ללא"])),idxOf(toks,new Set(["דופק"])),2);
   const responsive=toks.some((t,i)=>["מגיב","מגיבה","מגיבים","בהכרה","ער","ערה"].includes(t)
     &&!(i>0&&NEG.has(toks[i-1])))&&!unconscious;
@@ -354,6 +363,7 @@ function clauseState(text){
   return{text,subject:clauseSubject(toks),age:clauseAge(toks),
     breathing:clauseBreathing(text),unconscious,responsive,causes,negCauses,
     other:OTHER_EMERG.some(r=>r.test(text)),
+    severeBleeding:/(מדמם|מדממת|דימום).{0,20}(חזק|המון|הרבה|רב|לא עוצר|לא נעצר|שלא נעצר|שלא עוצר|ממש|משפריץ|זורם)|מאבד(ת)? (המון |הרבה |רב )?דם|דם (המון|הרבה|רב|זורם|משפריץ)/.test(text)&&!/^\s*(איך|מה עושים|כיצד)/.test(text),
     asthma:toks.includes("אסתמה")&&!negatedBefore(toks,new Set(["אסתמה"])),
     pregnant:["הריון","בהריון","היריון","בהיריון","הרה"].some(w=>toks.includes(w))};
 }
@@ -388,19 +398,19 @@ function patients(q){
     p.ageConflict=ages.size>1;
     const b=p.clauses.map(c=>c.breathing);
     p.absent=b.some(x=>x.absent);p.unable=b.some(x=>x.unable);
-    p.difficulty=b.some(x=>x.difficulty);p.present=b.some(x=>x.present);
+    p.difficulty=b.some(x=>x.difficulty);p.abnormal=b.some(x=>x.abnormal);p.present=b.some(x=>x.present);
     p.normal=b.some(x=>x.normal);p.choking=b.some(x=>x.choking);
     p.unconscious=p.clauses.some(c=>c.unconscious);
     p.responsive=p.clauses.some(c=>c.responsive);
-    p.other=p.clauses.some(c=>c.other);p.asthma=p.clauses.some(c=>c.asthma);
+    p.other=p.clauses.some(c=>c.other);p.severeBleeding=p.clauses.some(c=>c.severeBleeding);p.asthma=p.clauses.some(c=>c.asthma);
     p.pregnant=p.clauses.some(c=>c.pregnant);
     p.causes=new Set(p.clauses.flatMap(c=>[...c.causes]));
     p.negCauses=new Set(p.clauses.flatMap(c=>[...c.negCauses]).filter(id=>!p.causes.has(id)));
     p.breathingDistress=p.absent||p.unable||p.difficulty;
-    p.distress=p.breathingDistress||p.unconscious||p.other;
+    p.distress=p.breathingDistress||p.unconscious||p.other||p.severeBleeding;
     p.conflict=p.pluralConjunction||p.ageConflict
       ||(p.absent&&(p.normal||p.present)&&!p.unable&&!p.difficulty)
-      ||(p.unconscious&&p.responsive);
+      ||(p.unconscious&&p.responsive)||(p.abnormal&&p.normal);
     p.text=p.clauses.map(c=>c.text).join(" ");
   }
   return people;
@@ -422,7 +432,8 @@ function detectDistress(q){
     ambiguous=named.length>1&&new Set(named.map(p=>p.age).filter(Boolean)).size>1;
   }
   if(patient)return{emergency:patient.distress||patient.asthma,
-    breathing:patient.breathingDistress,absent:patient.absent,
+    breathing:patient.breathingDistress,absent:patient.absent,abnormal:patient.abnormal,
+    difficulty:patient.difficulty,unable:patient.unable,severeBleeding:patient.severeBleeding,
     unconscious:patient.unconscious,present:patient.present,
     responsive:patient.responsive,age:patient.conflict?null:patient.age,
     pregnant:patient.pregnant,
@@ -430,7 +441,10 @@ function detectDistress(q){
     ambiguous:patient.conflict,patientText:patient.text};
   return{emergency:distressed.length>0,
     breathing:distressed.some(p=>p.breathingDistress),
-    absent:distressed.some(p=>p.absent),unconscious:distressed.some(p=>p.unconscious),
+    absent:distressed.some(p=>p.absent),abnormal:distressed.some(p=>p.abnormal),
+    difficulty:distressed.some(p=>p.difficulty),unable:distressed.some(p=>p.unable),
+    severeBleeding:distressed.some(p=>p.severeBleeding),
+    unconscious:distressed.some(p=>p.unconscious),
     present:false,responsive:false,age:null,pregnant:false,normal:false,
     ambiguous,patientText:q};
 }
@@ -503,12 +517,21 @@ function answer(q){
     if(d.breathing||d.unconscious){
       // Doubt (two distressed people, conflicting age/state) -> generic.
       // Cause context is patient-bound: only the patient's clauses count.
-      const specific=(d.unconscious&&d.absent)?null:specificContext(d.patientText,d);
+      const specific=(d.unconscious&&(d.absent||d.abnormal))?null:specificContext(d.patientText,d);
       if(d.ambiguous){top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
         breathNote="מהניסוח לא ברור בוודאות מיהו המטופל או מה מצבו המדויק, ולכן לא תוצג הנחיה ספציפית משוערת. חייגו 101 מיד, ציינו למוקד מי במצוקה, את גילו, אם הוא מגיב ואם הוא נושם כרגיל, ופעלו בדיוק לפי הנחיות המוקד."}
-      // Unconscious but breathing is NOT CPR: recovery position + 101.
-      // Time-critical patient-bound cause cards (allergy, alcohol) win.
-      else if(d.unconscious&&!d.absent&&!["allergy-1","alcohol-poisoning"].includes(specific)
+      // GATE: unresponsive + absent OR abnormal (slow/heavy/gasping)
+      // breathing can be agonal breathing in cardiac arrest. CPR card
+      // only with stated age; otherwise banner + generic. NEVER recovery.
+      else if(d.unconscious&&(d.absent||d.abnormal)){
+        const cpr={infant:"cpr-infant",child:"cpr-child",adult:"cpr-1"}[d.age];
+        if(cpr)top=cardById(cpr);
+        else{top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
+          breathNote="האדם אינו מגיב ונשימתו אינה רגילה (איטית, כבדה או חסרה) — זו עלולה להיות נשימת גסיסה בדום לב, ולא תנוחת התאוששות. חייגו 101 מיד, ציינו למוקד את הגיל המשוער, והתחילו החייאה בדיוק לפי הנחיות המוקד עד להגעת הצוות. הגיל לא צוין — אין לנחש."}
+      }
+      // Unconscious but clearly breathing (present, not abnormal, no
+      // difficulty) is NOT CPR: recovery position + 101. Cause cards win.
+      else if(d.unconscious&&!d.absent&&!d.abnormal&&!d.difficulty&&!d.unable&&!["allergy-1","alcohol-poisoning"].includes(specific)
           &&(d.present||/מקיא|מקיאה|הקאה|הקאות/.test(d.patientText))){
         if(d.age==="infant"){top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
           breathNote="התינוק אינו מגיב אך נושם. חייגו 101 מיד, שמרו נתיב אוויר פתוח, עקבו אחר הנשימה ברציפות ופעלו לפי הנחיות המוקד; אם הנשימה נפסקת או אינה רגילה — התחילו החייאה לפי המוקד."}
@@ -516,18 +539,13 @@ function answer(q){
       }
       // Not breathing + unresponsive outranks every cause card (asthma etc.).
       else if(specific&&specific!=="generic")top=cardById(specific);
-      else if(d.unconscious&&d.absent){
-        const cpr={infant:"cpr-infant",child:"cpr-child",adult:"cpr-1"}[d.age];
-        if(cpr)top=cardById(cpr);
-        else{top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
-          breathNote="האדם אינו מגיב ואינו נושם כרגיל, אך הגיל לא צוין — אין לנחש. חייגו 101 מיד, ציינו למוקד את הגיל המשוער, והתחילו החייאה בדיוק לפי הנחיות המוקד עד להגעת הצוות."}
-      }
       else if(specific==="generic"){top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
         breathNote="עודדו שיעול אם האדם משתעל ביעילות. אם אינו יכול לנשום, לדבר או לשעול — חייגו 101 מיד ופעלו לפי הנחיות המוקד; ההנחיה תלויה בגיל, שלא צוין, ולכן אין לנחש כאן."}
       else if(d.absent||d.unconscious){top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
         breathNote="בדקו מיד אם האדם מגיב ונושם כרגיל. אם אינו מגיב ואינו נושם כרגיל — התחילו החייאה לפי הנחיות מוקד 101. אם האדם מגיב — הושיבו אותו זקוף, שחררו בגדים לוחצים והישארו איתו עד להגעת הצוות."}
       else top=cardById("breathing-difficulty");
     }
+    else if(d.severeBleeding)top=cardById("bleeding-1");
     else if(outOfScope)
       return addBot(`${emergBanner}<h3>הנושא אינו במאגר</h3><p>לא נמצא במאגר מידע רשמי המתאים לשאלה, ולכן לא תוצג תשובה משוערת. במצב חירום יש לחייג <a href="tel:101">101</a>.</p>`);
     else if(/^(cpr|choking)/.test(top.c.id)){

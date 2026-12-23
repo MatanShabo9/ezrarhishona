@@ -31,6 +31,8 @@ checks = {
     "air-intake concepts": "INTAKE" in html and "לקחת" in html,
     "generic guidance no age guess": "מצוקה נשימתית — הנחיה כללית" in html and "הגיל לא צוין" in html,
     "absent breathing check-first": "בדקו מיד אם האדם מגיב" in html,
+    "agonal gate not recovery": "abnormal" in html and "נשימת גסיסה" in html,
+    "severe bleeding banner": "severeBleeding" in html,
 }
 for name, ok in checks.items():
     print(("PASS " if ok else "FAIL ") + name)

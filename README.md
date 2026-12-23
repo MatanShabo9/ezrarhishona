@@ -20,24 +20,29 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   only. `src/grounded.py` adds optional grounded generation (strict source-only
   prompt, citation enforcement: answer rejected unless the source URL appears
   verbatim), disabled unless `OPENAI_API_KEY` is set; the site never uses it.
-- **Safety before retrieval (patient-bound decision core):** distress
-  detection runs before retrieval, clause by clause. Age, breathing,
-  consciousness and cause are bound to the person each clause is about, so
-  another person's age/symptoms/cause are not applied to the patient
-  ("אני בן 70 והתינוק לא נושם" is about the infant; "הילד שלי עם אסתמה אבל
-  היא לא מצליחה לנשום" does not select the asthma card). Detected distress
-  shows the 101 banner whatever retrieval finds. A specific card (CPR by
-  age group, choking, a cause card) is selected only when its context is
-  bound to the one distressed patient; unconscious-but-breathing routes to
-  the recovery-position card, not CPR. On doubt — two distressed people,
-  conflicting age/state, missing age/responsiveness — the answer is banner
-  + generic guidance instead of a specific card. Age is parsed by
+- **Safety before retrieval (emergency gate):** distress detection runs
+  before retrieval, clause by clause, and tries to bind age, breathing,
+  consciousness and cause to the person each clause is about. The gate is
+  deliberately conservative: detected emergency always shows the 101
+  banner whatever retrieval finds, and a specific card (CPR by age group,
+  choking, recovery position, a cause card) is selected only when the
+  input clearly states the context it needs — age group, responsiveness
+  and breathing state bound to one patient. Unresponsive with absent or
+  abnormal (slow/heavy/gasping — possibly agonal) breathing routes to CPR
+  by stated age, or to generic guidance when age is unstated; it never
+  routes to the recovery position, which requires clearly present,
+  non-abnormal breathing. On any doubt — two distressed people,
+  conflicting or missing age/state, an unclear cause — the answer is
+  banner + generic guidance, not a specific card. Age is parsed by
   unit+value including compound Hebrew number words ("בן עשרים ושלושה
   ימים" = infant, "בת ארבעים וחמש שנים" = adult).
   Honest scope: this is a Hebrew heuristic, not a medical device and not a
-  guarantee for every phrasing. What is claimed is only what the regression
-  suite proves: 97 emergency phrasings (negation, age words, two-person
-  binding, consciousness×breathing) pass on both engines
+  guarantee for every phrasing; attribute binding between two people in
+  free Hebrew can still be misread outside the tested cases, which is
+  exactly why doubt falls back to generic guidance. What is claimed is
+  only what the regression suite proves: 115 emergency phrasings
+  (negation, age words, two-person binding, consciousness×breathing,
+  agonal breathing, severe bleeding) pass on both engines
   (`tests/test_emergency_variations.py`), and the same cases are encoded for
   a real-browser run (`tests/test_browser.mjs`, run locally before pushing;
   no CI workflow is in this repo). A phrasing outside the suite can still
@@ -61,6 +66,10 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
 Ministry of Health (health.gov.il). No long copyrighted text is copied.
 
 ## Run
+Prerequisites: Python 3 with `requirements.txt` for the Python engine and
+tests; **Node.js >= 22** for the site-JS half of
+`tests/test_emergency_variations.py` and for `tests/test_browser.mjs`
+(which also needs a Chromium binary, `CHROME_BIN` if not on PATH).
 ```bash
 pip install -r requirements.txt
 python app.py "איך עוצרים דימום חזק מהיד?"
@@ -69,7 +78,7 @@ python evaluate.py       # metrics -> evaluation_results.json
 python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 python build_site.py     # regenerate docs/index.html from data/corpus.jsonl (single source)
 python smoke_test.py     # verify published HTML matches corpus/metrics/safety
-python tests/test_emergency_variations.py  # 97 emergency phrasings x Python+site JS
+python tests/test_emergency_variations.py  # 115 emergency phrasings x Python+site JS (needs Node >= 22)
 node tests/test_browser.mjs  # real headless Chromium: types/clicks, asserts rendered DOM + no JS exceptions (CHROME_BIN if needed; run locally before pushing — no CI workflow is in this repo)
 ```
 
