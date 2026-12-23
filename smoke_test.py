@@ -22,7 +22,7 @@ checks = {
     "repo link present": "github.com/MatanShabo9/ezrarhishona" in html,
     "infant fever in site": any(c["id"] == "infant-fever-young" for c in site),
     "negation handling": "negAbility" in html and "לא זוהתה מצוקה נשימתית" in html,
-    "emergency ids banner": "EMERG_IDS" in html,
+    "emergency ids banner": "const EMERG_IDS=new Set(" in html and "EMERG_IDS.has(" in html,
     "no age guess penalty": "score-=0.15" in html,
     "fever-child source fixed": any(c["id"]=="fever-child" and "high-temperature-and-fever" in c["source_url"] for c in site),
     "scroll-margin mobile": "scroll-margin-top" in html,

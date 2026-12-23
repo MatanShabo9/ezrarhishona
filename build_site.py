@@ -14,6 +14,15 @@ html_path = ROOT / "docs/index.html"
 html = html_path.read_text(encoding="utf-8")
 html, n = re.subn(r"const CORPUS = \[.*?\];", "const CORPUS = " + json.dumps(corpus, ensure_ascii=False) + ";", html, count=1, flags=re.S)
 assert n == 1, "CORPUS array not found"
+# EMERG_IDS mirrors src.rag.EMERGENCY_IDS; inject it so the site JS can
+# never reference an undefined set (that broke every answer once).
+import sys
+sys.path.insert(0, str(ROOT))
+from src.rag import EMERGENCY_IDS
+html, n = re.subn(r"const EMERG_IDS=new Set\(\[.*?\]\);",
+                  "const EMERG_IDS=new Set(" + json.dumps(sorted(EMERGENCY_IDS), ensure_ascii=False) + ");",
+                  html, count=1, flags=re.S)
+assert n == 1, "EMERG_IDS definition not found"
 count = len(corpus)
 html = re.sub(r"\b\d+ נושאים", f"{count} נושאים", html)
 html = re.sub(r"\b\d+ נושאי", f"{count} נושאי", html)

@@ -53,6 +53,7 @@ python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 python build_site.py     # regenerate docs/index.html from data/corpus.jsonl (single source)
 python smoke_test.py     # verify published HTML matches corpus/metrics/safety
 python tests/test_emergency_variations.py  # 52 emergency phrasings x Python+site JS
+node tests/test_browser.mjs  # real headless Chromium: types/clicks, asserts rendered DOM + no JS exceptions (CHROME_BIN if needed; runs in CI on every push)
 ```
 
 ## Evaluation (242 questions total = 224 retrieval + 18 safety, `data/eval.jsonl`)
@@ -77,7 +78,7 @@ normalization. Multilingual sentence embeddings were then implemented and measur
 (`src/embeddings.py`, paraphrase-multilingual-MiniLM-L12-v2 via
 sentence-transformers/fastembed, `evaluate_embeddings.py`): embeddings alone
 Hit@1 119/224 (0.531), Hit@3 0.741 — weaker than the tuned hybrid on this
-Hebrew set; fusion at weight 0.1-0.2 keeps 220/224, higher weights hurt.
+Hebrew set; fusion at weight 0.1-0.2 did not beat the hybrid, higher weights hurt.
 Embeddings therefore stay an optional Python path; the static site keeps the
 hybrid engine. Next steps: larger corpus and a held-out eval set.
 

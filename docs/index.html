@@ -291,6 +291,7 @@ function detectDistress(q){
     pregnant:["הריון","בהריון","היריון","בהיריון","הרה"].some(w=>ageToks.has(w)),
     normal:(normal||positive)&&!breathing};
 }
+const EMERG_IDS=new Set(["airway-1", "allergy-1", "amputation-1", "asthma-1", "bee-mouth", "breathing-difficulty", "button-battery", "cardiac-1", "chest-wound", "choking-adult", "choking-child", "choking-infant", "choking-pregnant", "co-poisoning", "cpr-1", "cpr-child", "cpr-infant", "crush-1", "drowning-1", "electric-1", "epipen-1", "febrile-seizure", "heat-1", "heat-athlete", "internal-bleeding", "lightning-1", "overdose-1", "poison-1", "pregnancy-bleeding", "scorpion-1", "seizure-1", "seizure-water", "shock-1", "smoke-1", "snake-1", "stroke-1", "suicide-risk", "tourniquet-1", "trapped-earthquake"]); // injected by build_site.py from src.rag.EMERGENCY_IDS
 const OTHER_EMERG=[/טובעת/,/התחשמלה/,/כאב בחזה/,/לחץ בחזה/,/דימום.*לא נעצר/,/טובע/,/שוקע/,/קטיעה|נקטע/,/להתאבד|רוצה למות/,/התחשמל/,/מכת חום/,/פרכוס/,/שבץ/,/הכשת/,/עקרב/,/אלרגית קשה/,/הכיש/,/תתאבד/,/שפתיים.*נפח|נפיחות.*אלרגיה/,/הרעלה/,/חבלת ראש/,/סוללת כפתור/,/פחמן חד/,/מנת יתר/,/אובדנ/,/דימום בהריון/];
 function specificContext(q,d){
   const tokList=dtoks(q),toks=new Set(tokList);

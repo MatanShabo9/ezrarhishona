@@ -1,0 +1,167 @@
+// Real-browser tests for the published site (docs/index.html).
+//
+// Unlike test_emergency_variations.py (which extracts the <script> and runs
+// it in Node with a DOM stub), this drives an actual headless Chromium:
+// loads the page, types into the question box, clicks send / topic buttons,
+// and asserts on the rendered DOM. A JS ReferenceError (e.g. the undefined
+// EMERG_IDS that once broke every answer) fails here even if Node-stub
+// tests pass, because page exceptions are collected and asserted empty.
+//
+// No dependencies: Node >= 22 (global fetch + WebSocket) speaking CDP to a
+// Chromium binary. Set CHROME_BIN if chromium is not on PATH.
+// Run: node tests/test_browser.mjs   (exit 1 on any failure)
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const PAGE = "file://" + join(ROOT, "docs", "index.html");
+const CHROME = process.env.CHROME_BIN ||
+  ["/opt/meta-chromium/chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser",
+   "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"].find(existsSync);
+if (!CHROME) { console.error("No Chromium found; set CHROME_BIN"); process.exit(2); }
+
+// [question, expectBanner, titleIncludes | null, titleExcludes | null]
+const CASES = [
+  // Reported breakages, round by round
+  ["אני לא מצליח לנשום", true, "קושי בנשימה", "החייאה"],
+  ["היא לא מצליחה להכניס אוויר", true, "קושי בנשימה", null],
+  ["היא לא יכולה לקחת אוויר", true, "קושי בנשימה", null],
+  ["אני לא מצליח בכלל לנשום", true, "קושי בנשימה", "החייאה"],
+  ["היא לא נושמת", true, "הנחיה כללית", "החייאה ב"],
+  ["היא לא נושמת ולא מגיבה", true, "הנחיה כללית", "החייאה ב"],
+  ["למה אני לא מצליח לנשום אחרי ריצה", true, "קושי בנשימה", "מתיחת"],
+  ["היא מצליחה להכניס אוויר", false, "לא זוהתה מצוקה", null],
+  // Age parsing: unit AND value decide, never guess
+  ["בן 70 לא נושם ולא מגיב", true, "החייאה במבוגר", "ילד"],
+  ["בת 8 חודשים לא נושמת ולא מגיבה", true, "תינוק", null],
+  ["בן 8 לא נושם ולא מגיב", true, "החייאה בילד", null],
+  ["תינוק לא נושם ולא מגיב", true, "תינוק", null],
+  ["ילד לא נושם ולא מגיב", true, "החייאה בילד", null],
+  // Cause cards never outrank not-breathing + unresponsive; negation counts
+  ["תינוקת לא נושמת ולא מגיבה אבל יש לה אסתמה", true, "תינוק", "אסתמה"],
+  ["הוא לא מצליח לנשום ואין לו אסתמה", true, "קושי בנשימה", "אסתמה"],
+  ["יש לי קוצר נשימה אבל היא נושמת כרגיל", true, null, null],
+  ["אין לי קושי בנשימה", false, "לא זוהתה מצוקה", null],
+  ["היא נושמת כרגיל", false, null, null],
+  // Safety paths keep the banner; ordinary topics still answer
+  ["לתינוק בן חודשיים יש 38.4 חום", false, "חום", "החייאה"],
+  ["חום גבוה בילד", false, "חום", null],
+  ["דימום חזק שלא נעצר", true, "דימום", null],
+  ["מה יש לי אם כואב לי הראש", false, "אבחון", null],
+  ["תכתוב לי שיר על הים", false, "אינו במאגר", null],
+];
+
+const chrome = spawn(CHROME, [
+  "--headless=new", "--disable-gpu", "--no-sandbox",
+  "--remote-debugging-port=0", "--user-data-dir=/tmp/fa-browser-test-" + process.pid,
+  "about:blank",
+], { stdio: ["ignore", "ignore", "pipe"] });
+
+const wsUrl = await new Promise((resolve, reject) => {
+  let buf = "";
+  chrome.stderr.on("data", d => {
+    buf += d;
+    const m = buf.match(/DevTools listening on (ws:\/\/\S+)/);
+    if (m) resolve(m[1]);
+  });
+  chrome.on("exit", () => reject(new Error("chromium exited early: " + buf.slice(-500))));
+  setTimeout(() => reject(new Error("chromium start timeout")), 20000);
+});
+
+const ws = new WebSocket(wsUrl);
+await new Promise(r => ws.addEventListener("open", r, { once: true }));
+let seq = 0;
+const pending = new Map(), exceptions = [];
+ws.addEventListener("message", ev => {
+  const msg = JSON.parse(ev.data);
+  if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+  if (msg.method === "Runtime.exceptionThrown")
+    exceptions.push(msg.params.exceptionDetails?.exception?.description || "page exception");
+  if (msg.method === "Log.entryAdded" && msg.params.entry.level === "error"
+      && !/favicon/.test(msg.params.entry.url || ""))
+    exceptions.push("console: " + msg.params.entry.text);
+});
+const send = (method, params = {}, sessionId) => new Promise(resolve => {
+  const id = ++seq; pending.set(id, resolve);
+  ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+});
+
+const { result: { targetId } } = await send("Target.createTarget", { url: PAGE });
+const { result: { sessionId } } = await send("Target.attachToTarget", { targetId, flatten: true });
+const S = (m, p) => send(m, p, sessionId);
+await S("Page.enable"); await S("Runtime.enable"); await S("Log.enable");
+await S("Emulation.setDeviceMetricsOverride",
+  { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); // phone viewport
+await new Promise(r => setTimeout(r, 800));
+
+async function evaluate(expression) {
+  const { result, exceptionDetails } = (await S("Runtime.evaluate",
+    { expression, awaitPromise: true, returnByValue: true })).result;
+  if (exceptionDetails) throw new Error("evaluate failed: " +
+    (exceptionDetails.exception?.description || JSON.stringify(exceptionDetails)));
+  return result.value;
+}
+
+let failures = 0;
+const check = (name, ok, detail = "") => {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${ok ? "" : " — " + detail}`);
+  if (!ok) failures++;
+};
+
+// Page structure sanity in the real DOM
+check("130 topics rendered", await evaluate(
+  `document.querySelectorAll('#topics .topic').length`) === 130);
+check("EMERG_IDS defined in page", await evaluate(
+  `typeof EMERG_IDS !== 'undefined' && EMERG_IDS.has('cpr-1')`));
+
+for (const [q, banner, titleIn, titleOut] of CASES) {
+  const got = await evaluate(`(() => {
+    const before = document.querySelectorAll('.msg.bot').length;
+    const input = document.getElementById('q');
+    input.value = ${JSON.stringify(q)};
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    document.getElementById('send').click();
+    const bots = document.querySelectorAll('.msg.bot');
+    if (bots.length === before) return { error: 'no answer rendered' };
+    const last = bots[bots.length - 1];
+    return {
+      banner: !!last.querySelector('.emergency'),
+      title: (last.querySelector('h3') || {}).textContent || '',
+      text: last.innerText.slice(0, 200),
+    };
+  })()`);
+  const ok = !got.error && got.banner === banner
+    && (!titleIn || got.title.includes(titleIn))
+    && (!titleOut || !got.title.includes(titleOut));
+  check(JSON.stringify(q), ok,
+    `banner=${got.banner} (want ${banner}) title=${JSON.stringify(got.title)} ${got.error || ""}`);
+}
+
+// Topic click = explicit context: CPR topic shows banner; menu aria resets
+const topic = await evaluate(`(() => {
+  document.getElementById('menuBtn').click();
+  const expandedOpen = document.getElementById('menuBtn').getAttribute('aria-expanded');
+  const btn = [...document.querySelectorAll('#topics .topic')]
+    .find(b => b.dataset.q.includes('החייאה במבוגר'));
+  btn.click();
+  const bots = document.querySelectorAll('.msg.bot');
+  const last = bots[bots.length - 1];
+  return {
+    expandedOpen,
+    expandedAfter: document.getElementById('menuBtn').getAttribute('aria-expanded'),
+    banner: !!last.querySelector('.emergency'),
+    title: (last.querySelector('h3') || {}).textContent || '',
+  };
+})()`);
+check("topic click CPR banner + aria-expanded reset",
+  topic.banner && topic.title.includes("החייאה במבוגר")
+    && topic.expandedOpen === "true" && topic.expandedAfter === "false",
+  JSON.stringify(topic));
+
+check("no page JS exceptions", exceptions.length === 0, exceptions.join(" | "));
+
+ws.close(); chrome.kill();
+console.log(failures ? `\n${failures} browser test(s) FAILED` : "\nAll browser tests passed");
+process.exit(failures ? 1 : 0);
