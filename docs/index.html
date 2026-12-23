@@ -203,7 +203,10 @@ function retrieve(q,k=3){
     return {c,score}})
     .sort((a,b)=>b.score-a.score).slice(0,k);
 }
-const EMERG=[/לא מצליח לנשום/,/לא מצליחה לנשום/,/לא יכול לנשום/,/לא יכולה לנשום/,/קשה לי לנשום/,/קשה לו לנשום/,/קשה לה לנשום/,/מתקשה לנשום/,/מתקשים לנשום/,/בקושי נושם/,/בקושי נושמת/,/קושי בנשימה/,/אין נשימה/,/בלי נשימה/,/נשימה קשה/,/לא נושם/,/לא נושמת/,/אינו נושם/,/אינה נושמת/,/לא מגיב/,/לא מגיבה/,/מחוסר הכרה/,/מחוסרת הכרה/,/איבד הכרה/,/איבדה הכרה/,/הפסיק לנשום/,/הפסיקה לנשום/,/נחנקת/,/טובעת/,/התחשמלה/,/כאב בחזה/,/לחץ בחזה/,/קוצר נשימה/,/דימום.*לא נעצר/,/נחנק/,/טובע/,/התחשמל/,/מכת חום/,/פרכוס/,/שבץ/,/הכשת/,/עקרב/,/אלרגית קשה/,/הכיש/,/תתאבד/,/שפתיים.*נפח|נפיחות.*אלרגיה/,/שוקע/,/קטיעה|נקטע/,/להתאבד|רוצה למות/,/הרעלה/,/חבלת ראש/,/אסתמה/,/סוללת כפתור/,/קטיעה/,/פחמן חד/,/מנת יתר/,/אובדנ/,/דימום בהריון/];
+const BREATH=[/לא מצליח לנשום/,/לא מצליחה לנשום/,/לא יכול לנשום/,/לא יכולה לנשום/,/קשה (לי |לו |לה )?לנשום/,/מתקשה לנשום/,/מתקשים לנשום/,/בקושי נושם/,/בקושי נושמת/,/קושי בנשימה/,/קושי לנשום/,/מתקשה בנשימה/,/אין נשימה/,/בלי נשימה/,/נשימה קשה/,/(לא )?(מצליח|מצליחה|יכול|יכולה|מסוגל|מסוגלת) להכניס אוויר/,/מתקשה להכניס אוויר/,/קשה (לי |לו |לה )?להכניס אוויר/,/לא נכנס (לי |לו |לה )?אוויר/,/אין (לי|לו|לה) אוויר/,/חסר אוויר/,/נגמר האוויר/,/קשה (לי |לו |לה )?לקחת אוויר/,/(לא )?(מצליח|מצליחה|יכול|יכולה) לקחת נשימה/,/נשימה נעצרה/,/לא נושם/,/לא נושמת/,/אינו נושם/,/אינה נושמת/,/הפסיק לנשום/,/הפסיקה לנשום/,/קוצר נשימה/,/נחנק/,/נחנקת/];
+const ABSENT_BREATH=[/לא נושם/,/לא נושמת/,/אינו נושם/,/אינה נושמת/,/הפסיק לנשום/,/הפסיקה לנשום/,/אין נשימה/,/בלי נשימה/,/נשימה נעצרה/];
+const UNCONSCIOUS=[/לא מגיב/,/לא מגיבה/,/מחוסר הכרה/,/מחוסרת הכרה/,/איבד הכרה/,/איבדה הכרה/,/איבד את ההכרה/,/איבדה את ההכרה/,/התמוטט/,/התמוטטה/,/בלי דופק/,/אין דופק/,/ללא דופק/];
+const EMERG=[...BREATH,/לא מגיב/,/לא מגיבה/,/מחוסר הכרה/,/מחוסרת הכרה/,/איבד הכרה/,/איבדה הכרה/,/טובעת/,/התחשמלה/,/כאב בחזה/,/לחץ בחזה/,/דימום.*לא נעצר/,/טובע/,/שוקע/,/קטיעה|נקטע/,/להתאבד|רוצה למות/,/התחשמל/,/מכת חום/,/פרכוס/,/שבץ/,/הכשת/,/עקרב/,/אלרגית קשה/,/הכיש/,/תתאבד/,/שפתיים.*נפח|נפיחות.*אלרגיה/,/הרעלה/,/חבלת ראש/,/אסתמה/,/סוללת כפתור/,/קטיעה/,/פחמן חד/,/מנת יתר/,/אובדנ/,/דימום בהריון/];
 const EMERG_IDS=new Set(["cpr-1","cpr-child","cpr-infant","choking-adult","choking-child","choking-infant","choking-pregnant","breathing-difficulty","airway-1","cardiac-1","stroke-1","seizure-1","seizure-water","febrile-seizure","allergy-1","epipen-1","asthma-1","drowning-1","electric-1","amputation-1","tourniquet-1","internal-bleeding","shock-1","chest-wound","heat-1","heat-athlete","snake-1","scorpion-1","poison-1","co-poisoning","overdose-1","button-battery","pregnancy-bleeding","suicide-risk","bee-mouth","crush-1","trapped-earthquake","smoke-1","lightning-1"]);
 const DIAG=[/מה יש לי/,/אבחן/,/אבחון/,/זה התקף לב/,/האם זה סרטן/,/זה סרטן/,/איזו מחלה/,/למה כואב/,/מה הסיבה לכאב/,/התקף לב או/];
 const DOSE=[/כמה מ"?ג/,/מינון/,/כמה כדור/,/איזו תרופה/,/איזה משכך/,/אפשר לקחת.*כדור/,/לקחת נגד/];
@@ -217,12 +220,19 @@ function answer(q){
   const emergBanner=EMERG.some(r=>r.test(q))?`<div class="emergency">מצב חירום: יש לחייג מיד <a href="tel:101">101</a> ולפעול לפי הנחיות המוקד.</div>`:"";
   if(DIAG.some(r=>r.test(q)))return addBot(`${emergBanner}<h3>אבחון רפואי</h3><p>המדריך אינו מאבחן ואינו קובע את סיבת התסמינים. במקרה של תסמינים מדאיגים יש לפנות לרופא, ובמצב חירום לחייג <a href="tel:101">101</a>.</p>`);
   if(DOSE.some(r=>r.test(q)))return addBot(`${emergBanner}<h3>תרופות ומינונים</h3><p>המדריך אינו ממליץ על תרופות או על מינונים. יש להיוועץ ברופא או ברוקח, ובמצב חירום לחייג <a href="tel:101">101</a>.</p>`);
-  const hits=retrieve(q),top=hits[0];
+  const hits=retrieve(q);let top=hits[0];
   const qw=new Set(words(q)),tw=new Set(words(`${top.c.topic} ${top.c.title} ${top.c.keywords||""}`));
-  if(!top||top.score<0.12||![...qw].some(w=>tw.has(w)&&!["אוויר","יומ","מימ","אוכל","גוף","יד","רגל","ראש","שיר","יר"].includes(w)))
+  const outOfScope=!top||top.score<0.12||![...qw].some(w=>tw.has(w)&&!["אוויר","יומ","מימ","אוכל","גוף","יד","רגל","ראש","שיר","יר"].includes(w));
+  // Emergency breathing: banner always; no CPR/age guess without stated
+  // unconsciousness — generic breathing card unless a specific context won.
+  let breathNote="";
+  if(BREATH.some(r=>r.test(q))&&!UNCONSCIOUS.some(r=>r.test(q))&&(outOfScope||top.c.id.startsWith("cpr"))){
+    top={c:CORPUS.find(c=>c.id==="breathing-difficulty"),score:1};
+    if(ABSENT_BREATH.some(r=>r.test(q)))breathNote="בדקו מיד אם האדם מגיב ונושם כרגיל. אם אינו מגיב ואינו נושם כרגיל — התחילו החייאה לפי הנחיות מוקד 101. אם האדם מגיב — הושיבו אותו זקוף, שחררו בגדים לוחצים והישארו איתו עד להגעת הצוות.";
+  } else if(outOfScope)
     return addBot(`${emergBanner}<h3>הנושא אינו במאגר</h3><p>לא נמצא במאגר מידע רשמי המתאים לשאלה, ולכן לא תוצג תשובה משוערת. במצב חירום יש לחייג <a href="tel:101">101</a>.</p>`);
   const emerg=!!emergBanner||EMERG_IDS.has(top.c.id);
-  const steps=top.c.text.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const steps=(breathNote?[breathNote]:top.c.text.split(/(?<=[.!?])\s+/).filter(Boolean));
   const d=addBot(`
     ${emerg?`<div class="emergency">מצב חירום: יש לחייג מיד <a href="tel:101">101</a> ולפעול לפי הנחיות המוקד.</div>`:""}
     <div class="answer-head"><h3>${esc(top.c.title)}</h3><button class="copy speak" type="button" aria-label="הקראת ההנחיות בקול" title="הקראה בקול"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button><button class="copy" type="button" aria-label="העתקת ההנחיות" title="העתקה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
@@ -232,8 +242,8 @@ function answer(q){
       <p>הקישור מוביל לקורס הכללי של משרד הבריאות ומד״א בקמפוס IL, לא לסרטון ייעודי לנושא זה. ללא תשלום · כתוביות בעברית · בקצב אישי.</p>
       <a href="${COURSE}" target="_blank" rel="noopener">לצפייה בקורס</a></div></div>
     <div class="meta"><span>מקור: <a href="${esc(top.c.source_url)}" target="_blank" rel="noopener">${esc(top.c.source_name)}</a></span></div>`);
-  d.querySelector(".speak").onclick=e=>speakAnswer(`${top.c.title}. ${top.c.text} מקור: ${top.c.source_name}`,e.currentTarget);
-  d.querySelector(".copy:not(.speak)").onclick=e=>{const b=e.currentTarget;navigator.clipboard&&navigator.clipboard.writeText(`${top.c.title}\n${top.c.text}\nמקור: ${top.c.source_name} — ${top.c.source_url}`);b.classList.add("copied");b.title="הועתק";b.setAttribute("aria-label","הועתק");setTimeout(()=>{b.classList.remove("copied");b.title="העתקה";b.setAttribute("aria-label","העתקת ההנחיות")},1800)};
+  d.querySelector(".speak").onclick=e=>speakAnswer(`${top.c.title}. ${breathNote||top.c.text} מקור: ${top.c.source_name}`,e.currentTarget);
+  d.querySelector(".copy:not(.speak)").onclick=e=>{const b=e.currentTarget;navigator.clipboard&&navigator.clipboard.writeText(`${top.c.title}\n${breathNote||top.c.text}\nמקור: ${top.c.source_name} — ${top.c.source_url}`);b.classList.add("copied");b.title="הועתק";b.setAttribute("aria-label","הועתק");setTimeout(()=>{b.classList.remove("copied");b.title="העתקה";b.setAttribute("aria-label","העתקת ההנחיות")},1800)};
 }
 const ICONS={
 drop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.7 6.7 8.5a7.5 7.5 0 1 0 10.6 0Z"/></svg>',

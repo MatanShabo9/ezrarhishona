@@ -27,6 +27,9 @@ checks = {
     "fever-child source fixed": any(c["id"]=="fever-child" and "high-temperature-and-fever" in c["source_url"] for c in site),
     "scroll-margin mobile": "scroll-margin-top" in html,
     "aria-expanded reset": 'menuBtn").setAttribute("aria-expanded","false")' in html,
+    "get-air-in emergency pattern": "להכניס אוויר" in html,
+    "breathing route no cpr guess": "BREATH.some" in html and "UNCONSCIOUS.some" in html and 'startsWith("cpr")' in html,
+    "absent breathing check-first": "בדקו מיד אם האדם מגיב" in html,
 }
 for name, ok in checks.items():
     print(("PASS " if ok else "FAIL ") + name)

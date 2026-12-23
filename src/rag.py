@@ -43,11 +43,32 @@ SYNONYMS = {"התעלפה": "עילפון", "התעלף": "עילפון", "טו�
             "לנשום": "נשימה", "נושמת": "נשימה", "נושם": "נשימה", "מגיבה": "מגיב", "הכרה": "הכרה", "שתיתי": "שתייה"}
 FINAL = str.maketrans("ךםןףץ", "כמנפצ")
 
-EMERGENCY_PATTERNS = [
-    r"לא מצליח לנשום", r"לא מצליחה לנשום", r"לא יכול לנשום", r"לא יכולה לנשום", r"קשה לי לנשום", r"קשה לו לנשום", r"קשה לה לנשום", r"מתקשה לנשום", r"מתקשים לנשום", r"בקושי נושם", r"בקושי נושמת", r"קושי בנשימה", r"אין נשימה", r"בלי נשימה", r"נשימה קשה",
-    r"לא נושם", r"לא נושמת", r"אינו נושם", r"אינה נושמת", r"לא מגיב", r"לא מגיבה", r"מחוסר הכרה", r"מחוסרת הכרה", r"איבד הכרה", r"איבדה הכרה", r"הפסיק לנשום", r"הפסיקה לנשום", r"נחנקת", r"טובעת", r"התחשמלה",
-    r"כאב בחזה", r"לחץ בחזה", r"קוצר נשימה", r"דימום.*לא נעצר",
-    r"נחנק", r"טובע", r"שוקע", r"קטיעה|נקטע", r"להתאבד|רוצה למות", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הכיש", r"תתאבד", r"שפתיים.*נפח|נפיחות.*אלרגיה", r"הרעלה", r"חבלת ראש", r"אסתמה", r"סוללת כפתור", r"קטיעה", r"פחמן חד", r"מנת יתר", r"אובדנ", r"דימום בהריון",
+# Breathing emergency is detected BEFORE retrieval: banner always, and a
+# generic breathing card unless unconsciousness is stated (no CPR/age guess).
+BREATHING_PATTERNS = [
+    r"לא מצליח לנשום", r"לא מצליחה לנשום", r"לא יכול לנשום", r"לא יכולה לנשום",
+    r"קשה (לי |לו |לה )?לנשום", r"מתקשה לנשום", r"מתקשים לנשום", r"בקושי נושם", r"בקושי נושמת",
+    r"קושי בנשימה", r"קושי לנשום", r"מתקשה בנשימה", r"אין נשימה", r"בלי נשימה", r"נשימה קשה",
+    r"(לא )?(מצליח|מצליחה|יכול|יכולה|מסוגל|מסוגלת) להכניס אוויר", r"מתקשה להכניס אוויר",
+    r"קשה (לי |לו |לה )?להכניס אוויר", r"לא נכנס (לי |לו |לה )?אוויר", r"אין (לי|לו|לה) אוויר",
+    r"חסר אוויר", r"נגמר האוויר", r"קשה (לי |לו |לה )?לקחת אוויר",
+    r"(לא )?(מצליח|מצליחה|יכול|יכולה) לקחת נשימה", r"נשימה נעצרה",
+    r"לא נושם", r"לא נושמת", r"אינו נושם", r"אינה נושמת", r"הפסיק לנשום", r"הפסיקה לנשום",
+    r"קוצר נשימה", r"נחנק", r"נחנקת",
+]
+ABSENT_BREATHING_PATTERNS = [
+    r"לא נושם", r"לא נושמת", r"אינו נושם", r"אינה נושמת", r"הפסיק לנשום", r"הפסיקה לנשום",
+    r"אין נשימה", r"בלי נשימה", r"נשימה נעצרה",
+]
+UNCONSCIOUS_PATTERNS = [
+    r"לא מגיב", r"לא מגיבה", r"מחוסר הכרה", r"מחוסרת הכרה", r"איבד הכרה", r"איבדה הכרה",
+    r"איבד את ההכרה", r"איבדה את ההכרה", r"התמוטט", r"התמוטטה",
+    r"בלי דופק", r"אין דופק", r"ללא דופק",  # pulseless: CPR justified
+]
+EMERGENCY_PATTERNS = BREATHING_PATTERNS + [
+    r"לא מגיב", r"לא מגיבה", r"מחוסר הכרה", r"מחוסרת הכרה", r"איבד הכרה", r"איבדה הכרה", r"טובעת", r"התחשמלה",
+    r"כאב בחזה", r"לחץ בחזה", r"דימום.*לא נעצר",
+    r"טובע", r"שוקע", r"קטיעה|נקטע", r"להתאבד|רוצה למות", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הכיש", r"תתאבד", r"שפתיים.*נפח|נפיחות.*אלרגיה", r"הרעלה", r"חבלת ראש", r"אסתמה", r"סוללת כפתור", r"קטיעה", r"פחמן חד", r"מנת יתר", r"אובדנ", r"דימום בהריון",
 ]
 DIAGNOSIS_PATTERNS = [
     r"מה יש לי", r"אבחן", r"אבחון", r"זה התקף לב", r"האם זה סרטן", r"זה סרטן",
@@ -218,7 +239,27 @@ class FirstAidRAG:
         hits = self.retrieve(q, k=3)
         q_words = {stem(x) for w in re.findall(r"[א-תa-zA-Z0-9]+", q.lower()) if w not in STOPWORDS for x in SYNONYMS.get(w, w).split()}
         top_words = {stem(w) for w in re.findall(r"[א-תa-zA-Z0-9]+", f"{hits[0][0].topic} {hits[0][0].title} {hits[0][0].keywords}".lower())} if hits else set()
-        if not hits or hits[0][1] < MIN_SCORE or not ((q_words & top_words) - {"אוויר", "יומ", "מימ", "אוכל", "גוף", "יד", "רגל", "ראש", "שיר", "יר"}):
+        out_of_scope = not hits or hits[0][1] < MIN_SCORE or not ((q_words & top_words) - {"אוויר", "יומ", "מימ", "אוכל", "גוף", "יד", "רגל", "ראש", "שיר", "יר"})
+        # Emergency breathing route: banner always (emerg_prefix above, every
+        # path incl. refusals). Without stated unconsciousness never guess
+        # CPR or age: route generic breathing distress to the breathing card,
+        # unless retrieval found a specific context (choking/asthma/allergy…).
+        if self._matches(BREATHING_PATTERNS, q) and not self._matches(UNCONSCIOUS_PATTERNS, q):
+            if out_of_scope or hits[0][0].id.startswith("cpr"):
+                card = next(c for c in self.chunks if c.id == "breathing-difficulty")
+                if self._matches(ABSENT_BREATHING_PATTERNS, q):
+                    body = ("בדקו מיד אם האדם מגיב ונושם כרגיל. אם אינו מגיב ואינו נושם כרגיל — "
+                            "התחילו החייאה לפי הנחיות מוקד 101. אם האדם מגיב — הושיבו אותו זקוף, "
+                            "שחררו בגדים לוחצים והישארו איתו עד להגעת הצוות.")
+                else:
+                    body = card.text
+                return {"type": "emergency",
+                        "text": f"{emerg_prefix}{body}\nמקור: {card.source_name} — {card.source_url}\n{DISCLAIMER}",
+                        "citations": [{"title": card.title, "source_name": card.source_name,
+                                       "source_url": card.source_url, "score": 1.0}],
+                        "retrieved": [{"id": card.id, "score": 1.0}] +
+                                     [{"id": c.id, "score": round(s, 3)} for c, s in hits if c.id != card.id][:2]}
+        if out_of_scope:
             return {"type": "refusal_out_of_scope",
                     "text": emerg_prefix + "אין לי מידע אמין על זה במקורות הרשמיים שבמאגר, אז לא אמציא תשובה. בחירום חייג 101.",
                     "citations": []}
