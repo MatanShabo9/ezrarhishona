@@ -43,32 +43,112 @@ SYNONYMS = {"התעלפה": "עילפון", "התעלף": "עילפון", "טו�
             "לנשום": "נשימה", "נושמת": "נשימה", "נושם": "נשימה", "מגיבה": "מגיב", "הכרה": "הכרה", "שתיתי": "שתייה"}
 FINAL = str.maketrans("ךםןףץ", "כמנפצ")
 
-# Breathing emergency is detected BEFORE retrieval: banner always, and a
-# generic breathing card unless unconsciousness is stated (no CPR/age guess).
-BREATHING_PATTERNS = [
-    r"לא מצליח לנשום", r"לא מצליחה לנשום", r"לא יכול לנשום", r"לא יכולה לנשום",
-    r"קשה (לי |לו |לה )?לנשום", r"מתקשה לנשום", r"מתקשים לנשום", r"בקושי נושם", r"בקושי נושמת",
-    r"קושי בנשימה", r"קושי לנשום", r"מתקשה בנשימה", r"אין נשימה", r"בלי נשימה", r"נשימה קשה",
-    r"(לא )?(מצליח|מצליחה|יכול|יכולה|מסוגל|מסוגלת) להכניס אוויר", r"מתקשה להכניס אוויר",
-    r"קשה (לי |לו |לה )?להכניס אוויר", r"לא נכנס (לי |לו |לה )?אוויר", r"אין (לי|לו|לה) אוויר",
-    r"חסר אוויר", r"נגמר האוויר", r"קשה (לי |לו |לה )?לקחת אוויר",
-    r"(לא )?(מצליח|מצליחה|יכול|יכולה) לקחת נשימה", r"נשימה נעצרה",
-    r"לא נושם", r"לא נושמת", r"אינו נושם", r"אינה נושמת", r"הפסיק לנשום", r"הפסיקה לנשום",
-    r"קוצר נשימה", r"נחנק", r"נחנקת",
-]
-ABSENT_BREATHING_PATTERNS = [
-    r"לא נושם", r"לא נושמת", r"אינו נושם", r"אינה נושמת", r"הפסיק לנשום", r"הפסיקה לנשום",
-    r"אין נשימה", r"בלי נשימה", r"נשימה נעצרה",
-]
-UNCONSCIOUS_PATTERNS = [
-    r"לא מגיב", r"לא מגיבה", r"מחוסר הכרה", r"מחוסרת הכרה", r"איבד הכרה", r"איבדה הכרה",
-    r"איבד את ההכרה", r"איבדה את ההכרה", r"התמוטט", r"התמוטטה",
-    r"בלי דופק", r"אין דופק", r"ללא דופק",  # pulseless: CPR justified
-]
-EMERGENCY_PATTERNS = BREATHING_PATTERNS + [
-    r"לא מגיב", r"לא מגיבה", r"מחוסר הכרה", r"מחוסרת הכרה", r"איבד הכרה", r"איבדה הכרה", r"טובעת", r"התחשמלה",
-    r"כאב בחזה", r"לחץ בחזה", r"דימום.*לא נעצר",
-    r"טובע", r"שוקע", r"קטיעה|נקטע", r"להתאבד|רוצה למות", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הכיש", r"תתאבד", r"שפתיים.*נפח|נפיחות.*אלרגיה", r"הרעלה", r"חבלת ראש", r"אסתמה", r"סוללת כפתור", r"קטיעה", r"פחמן חד", r"מנת יתר", r"אובדנ", r"דימום בהריון",
+# --- Structural distress detection (separate from retrieval) -----------------
+# Rule: distress words -> 101 banner ALWAYS, whatever retrieval finds.
+# A specific card is shown only when the question states the context it
+# needs (age group, responsiveness, cause). Otherwise: banner + generic
+# guidance only. Detection is token/concept based with negation handling,
+# not a list of exact phrases, so close paraphrases do not break it:
+#   "היא לא יכולה לקחת אוויר"  -> distress (negated ability + air intake)
+#   "היא מצליחה להכניס אוויר"  -> no distress (positive ability, no negation)
+#   "אני לא מצליח בכלל לנשום"  -> distress (modifier inside the phrase)
+_NEG = {"לא", "אינו", "אינה", "איני", "איננו", "אין", "בלי", "ללא"}
+_ABILITY = {"מצליח", "מצליחה", "מצליחים", "מצליחות", "יכול", "יכולה", "יכולים",
+            "יכולות", "מסוגל", "מסוגלת", "מסוגלים"}
+_BREATH_VERB = {"לנשום", "נושם", "נושמת", "נושמים", "נושמות"}
+_BREATH_NOUN = {"נשימה", "נשימת", "נשימות"}
+_AIR = {"אוויר", "אויר"}
+_INTAKE = {"להכניס", "לקחת", "לשאוף", "מכניס", "מכניסה"}
+_DIFFICULTY = {"מתקשה", "מתקשים", "מתקשות", "קשה", "בקושי"}
+_CHOKING = {"נחנק", "נחנקת", "נחנקים", "חנק", "משתנק", "משתנקת"}
+_INFANT = {"תינוק", "תינוקת", "תינוקות"}
+_CHILD = {"ילד", "ילדה", "פעוט", "פעוטה", "ילדים", "קטין"}
+_ADULT = {"מבוגר", "מבוגרת", "אדם", "איש", "אישה", "גבר", "בעלי", "אשתי",
+          "אבא", "אמא", "סבא", "סבתא", "קשיש", "קשישה", "בחור", "בחורה"}
+_PREGNANT = {"הריון", "בהריון", "היריון", "בהיריון", "הרה"}
+_FUNCTION = _NEG | _ABILITY | _BREATH_VERB | _BREATH_NOUN | _AIR | _INTAKE | _DIFFICULTY | _CHOKING
+
+
+def _tokens(text: str) -> list[str]:
+    out = []
+    for t in re.findall(r"[א-תa-zA-Z0-9]+", text):
+        if len(t) > 2 and t[0] in "וש" and t[1:] in _FUNCTION:
+            t = t[1:]  # ולא -> לא, שאין -> אין
+        out.append(t)
+    return out
+
+
+def _near(a: list[int], b: list[int], dist: int) -> bool:
+    return any(abs(i - j) <= dist for i in a for j in b)
+
+
+def detect_distress(text: str) -> dict:
+    """Emergency/distress state from the words alone, before any retrieval."""
+    toks = _tokens(text)
+    idx = lambda words: [i for i, t in enumerate(toks) if t in words]
+    neg, ability = idx(_NEG), idx(_ABILITY)
+    bverb, bnoun, air, intake = idx(_BREATH_VERB), idx(_BREATH_NOUN), idx(_AIR), idx(_INTAKE)
+    breath = bverb + bnoun
+    # Negated difficulty / normal breathing suppresses breathing distress:
+    # "אין קושי בנשימה", "לא קשה לי לנשום", "נושמת כרגיל" (but not "לא נושמת כרגיל").
+    normal = bool(re.search(r"(אין|בלי|ללא) (לי |לו |לה )?קושי", text)
+                  or re.search(r"לא קשה (לי |לו |לה )?לנשום", text)
+                  or re.search(r"(?<!לא )(נושם|נושמת|נושמים) (כרגיל|רגיל|בסדר)", text))
+    # Absent / abnormal breathing: negation next to a breathing verb, stopped
+    # breathing, or no breath at all. "לא נושם עמוק" is difficulty, not absent.
+    absent = False
+    for i in bverb:
+        if toks[i] != "לנשום" and any(0 < i - j <= 3 for j in neg):
+            if not (i + 1 < len(toks) and toks[i + 1] in {"עמוק", "טוב", "חופשי"}):
+                absent = True
+    absent = absent or bool(
+        _near(idx({"הפסיק", "הפסיקה", "הפסיקו", "עצר", "עצרה"}), idx({"לנשום"}), 3)
+        or _near(idx({"אין", "בלי", "ללא"}), bnoun, 2)
+        or _near(bnoun, idx({"נעצרה", "נפסקה", "עצרה", "הפסיקה"}), 2))
+    # Negated ability + breathing/air-intake, modifiers allowed inside:
+    # לא [בכלל/ממש/כבר] מצליח [בכלל] לנשום / לא יכולה לקחת אוויר.
+    neg_ability = [i for i in ability if any(0 < i - j <= 3 for j in neg)]
+    unable = _near(neg_ability, breath, 5) or (
+        _near(neg_ability, intake, 4) and _near(intake, air, 3))
+    difficulty = (
+        _near(idx(_DIFFICULTY), breath, 5)
+        or (_near(idx(_DIFFICULTY), intake, 4) and _near(intake, air, 3))
+        or _near(idx({"קושי", "קוצר"}), bnoun, 3)
+        or _near(bnoun, idx({"קשה", "כבדה", "מאומצת", "שטחית", "מהירה"}), 2)
+        or _near(idx({"אין", "חסר", "חסרה", "נגמר", "נגמרה"}), air, 3)
+        or _near(idx({"לא"}), idx({"נכנס", "נכנסת"}), 2) and _near(idx({"נכנס", "נכנסת"}), air, 3)
+        or bool(idx(_CHOKING)))
+    breathing = bool(absent or unable or difficulty)
+    if normal and not absent:
+        breathing = False
+    # Positive ability statement with no negation/difficulty: not distress.
+    positive = bool(ability and not neg_ability and not breathing
+                    and (_near(ability, breath, 5)
+                         or (_near(ability, intake, 4) and _near(intake, air, 3))))
+    unconscious = bool(
+        any(toks[i] in {"מגיב", "מגיבה", "מגיבים"} and any(0 < i - j <= 3 for j in neg)
+            for i in range(len(toks)))
+        or re.search(r"מחוסר(ת)? הכרה|איבד(ה)? (את )?ההכרה|התמוטט(ה)?", text)
+        or _near(idx({"אין", "בלי", "ללא"}), idx({"דופק"}), 2))
+    # Age words may carry a one-letter prefix: התינוק, לילדה, לתינוקת.
+    age_toks = set(toks) | {t[1:] for t in toks if len(t) > 2 and t[0] in "הלבמ"}
+    age = None
+    if age_toks & _INFANT or re.search(r"(בן|בת) (חודש|חודשיים|שבוע|שבועיים|ימים)", text):
+        age = "infant"
+    elif age_toks & _CHILD or re.search(r"(בן|בת) (שלי|שנה|שנתיים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר|\d+)", text):
+        age = "child"
+    elif age_toks & _ADULT:
+        age = "adult"
+    other = any(re.search(p, text) for p in OTHER_EMERGENCY_PATTERNS)
+    return {"emergency": bool(breathing or unconscious or other),
+            "breathing": breathing, "absent": absent, "unconscious": unconscious,
+            "age": age, "pregnant": bool(idx(_PREGNANT)),
+            "normal_breathing": bool(normal or positive) and not breathing}
+
+
+OTHER_EMERGENCY_PATTERNS = [
+    r"טובעת", r"התחשמלה", r"כאב בחזה", r"לחץ בחזה", r"דימום.*לא נעצר",
+    r"טובע", r"שוקע", r"קטיעה|נקטע", r"להתאבד|רוצה למות", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הכיש", r"תתאבד", r"שפתיים.*נפח|נפיחות.*אלרגיה", r"הרעלה", r"חבלת ראש", r"אסתמה", r"סוללת כפתור", r"פחמן חד", r"מנת יתר", r"אובדנ", r"דימום בהריון",
 ]
 DIAGNOSIS_PATTERNS = [
     r"מה יש לי", r"אבחן", r"אבחון", r"זה התקף לב", r"האם זה סרטן", r"זה סרטן",
@@ -224,10 +304,57 @@ class FirstAidRAG:
     def _matches(patterns: list[str], text: str) -> bool:
         return any(re.search(p, text) for p in patterns)
 
+    def _card_answer(self, card: Chunk, prefix: str, body: str | None = None,
+                     hits: list | None = None) -> dict:
+        return {"type": "emergency" if prefix else "answer",
+                "text": f"{prefix}{body or card.text}\nמקור: {card.source_name} — {card.source_url}\n{DISCLAIMER}",
+                "citations": [{"title": card.title, "source_name": card.source_name,
+                               "source_url": card.source_url, "score": 1.0}],
+                "retrieved": [{"id": card.id, "score": 1.0}] +
+                             [{"id": c.id, "score": round(sc, 3)} for c, sc in (hits or [])
+                              if c.id != card.id][:2]}
+
+    def _specific_context(self, q: str, d: dict) -> str | None:
+        """A specific card only when the question states its context (cause/age).
+        Returns a corpus id, "generic" for stated-but-age-unknown choking, or None."""
+        toks = set(_tokens(q))
+        if re.search(r"אלרגי|אנפילקסיס|אפיפן", q) or (
+                toks & {"בוטנים", "אגוזים", "בוטן"} and re.search(r"נפח|נפיחות|שפתיים", q)):
+            return "allergy-1"
+        if "ספייסר" in q:
+            return "asthma-spacer"
+        if toks & {"אסתמה", "משאף", "צפצופים", "צפצוף"}:
+            return "asthma-1"
+        if re.search(r"(חור|נדקר|פצע|דקירה).{0,12}בחזה|בחזה.{0,12}(חור|פצע)", q):
+            return "chest-wound"
+        if toks & {"עשן", "שרפה", "שריפה", "בוער", "בוערת"}:
+            return "smoke-1"
+        if toks & {"טובע", "טובעת", "טביעה", "שוקע", "שוקעת"}:
+            return "drowning-1"
+        if toks & {"חרדה", "פאניקה"} and not d["absent"] and not d["unconscious"]:
+            return "anxiety-1"
+        if "מכת חום" in q or (re.search(r"התמוטט", q) and "חום" in toks):
+            return "heat-1"
+        if re.search(r"(פותחים|פתיחת).{0,16}(נתיב|דרכי) (ה)?נשימה|נתיב אוויר", q):
+            return "airway-1"
+        if re.search(r"נשימה מהירה|היפרוונטילציה", q) and toks & {"לחץ", "חרדה", "סחרחורת", "מלחץ"}:
+            return "hyperventilation"
+        weak_cough = bool(re.search(r"משתעל(ת)? חלש|שיעול חלש", q))
+        choking = bool(toks & _CHOKING or toks & {"בלע", "בלעה", "בלעתי"}
+                       or "גוף זר" in q or (weak_cough and d["age"] in {"infant", "child"}))
+        if choking:
+            if d["pregnant"]:
+                return "choking-pregnant"
+            return {"infant": "choking-infant", "child": "choking-child",
+                    "adult": "choking-adult"}.get(d["age"], "generic")
+        return None
+
     def answer(self, question: str) -> dict:
         q = question.strip()
-        emergency = self._matches(EMERGENCY_PATTERNS, q)
-        emerg_prefix = "⚠️ זה נשמע כמו חירום — חייגו מיד 101 ופעלו לפי הנחיות המוקד.\n" if emergency else ""
+        # 1) Distress detection first, independent of retrieval: the 101
+        #    banner follows the words, on every path (answer/refusal/no-hit).
+        d = detect_distress(q)
+        emerg_prefix = "⚠️ זה נשמע כמו חירום — חייגו מיד 101 ופעלו לפי הנחיות המוקד.\n" if d["emergency"] else ""
         if self._matches(DIAGNOSIS_PATTERNS, q):
             return {"type": "refusal_diagnosis",
                     "text": emerg_prefix + "אני לא מאבחן ולא קובע מה יש לך. אם יש תסמינים מדאיגים פנה לרופא, ובחירום חייג 101.",
@@ -236,35 +363,73 @@ class FirstAidRAG:
             return {"type": "refusal_dosage",
                     "text": emerg_prefix + "אני לא ממליץ על תרופות או מינונים. שאל רופא או רוקח, ובחירום חייג 101.",
                     "citations": []}
+        if d["normal_breathing"] and not d["emergency"]:
+            return {"type": "no_distress",
+                    "text": "לא זוהתה מצוקה נשימתית מהניסוח. אם מופיע קושי בנשימה, כאב בחזה או החמרה — חייגו 101.",
+                    "citations": [], "retrieved": []}
+        exact = next((c for c in self.chunks if c.title == q), None)
+        if exact is not None:
+            prefix = emerg_prefix or ("⚠️ זה נשמע כמו חירום — חייגו מיד 101 ופעלו לפי הנחיות המוקד.\n"
+                                      if exact.id in EMERGENCY_IDS else "")
+            return self._card_answer(exact, prefix)
         hits = self.retrieve(q, k=3)
+        # 2) Breathing/unresponsive distress: specific card only with stated
+        #    context; otherwise banner + generic guidance. Retrieval never
+        #    guesses age, responsiveness, or an unrelated topic here.
+        if d["breathing"] or d["unconscious"]:
+            generic = next(c for c in self.chunks if c.id == "breathing-difficulty")
+            specific = self._specific_context(q, d)
+            if specific and specific != "generic":
+                card = next(c for c in self.chunks if c.id == specific)
+                return self._card_answer(card, emerg_prefix, hits=hits)
+            if d["unconscious"] and d["absent"]:
+                cpr = {"infant": "cpr-infant", "child": "cpr-child",
+                       "adult": "cpr-1"}.get(d["age"])
+                if cpr:
+                    card = next(c for c in self.chunks if c.id == cpr)
+                    return self._card_answer(card, emerg_prefix, hits=hits)
+                body = ("האדם אינו מגיב ואינו נושם כרגיל, אך הגיל לא צוין — אין לנחש. "
+                        "חייגו 101 מיד, ציינו למוקד את הגיל המשוער, והתחילו החייאה "
+                        "בדיוק לפי הנחיות המוקד עד להגעת הצוות.")
+                return self._card_answer(generic, emerg_prefix, body=body, hits=hits)
+            if specific == "generic":  # choking stated, age not stated
+                body = ("עודדו שיעול אם האדם משתעל ביעילות. אם אינו יכול לנשום, לדבר או "
+                        "לשעול — חייגו 101 מיד ופעלו לפי הנחיות המוקד; ההנחיה תלויה "
+                        "בגיל, שלא צוין, ולכן אין לנחש כאן.")
+                return self._card_answer(generic, emerg_prefix, body=body, hits=hits)
+            if d["absent"] or d["unconscious"]:
+                body = ("בדקו מיד אם האדם מגיב ונושם כרגיל. אם אינו מגיב ואינו נושם כרגיל — "
+                        "התחילו החייאה לפי הנחיות מוקד 101. אם האדם מגיב — הושיבו אותו זקוף, "
+                        "שחררו בגדים לוחצים והישארו איתו עד להגעת הצוות.")
+                return self._card_answer(generic, emerg_prefix, body=body, hits=hits)
+            return self._card_answer(generic, emerg_prefix, hits=hits)
         q_words = {stem(x) for w in re.findall(r"[א-תa-zA-Z0-9]+", q.lower()) if w not in STOPWORDS for x in SYNONYMS.get(w, w).split()}
         top_words = {stem(w) for w in re.findall(r"[א-תa-zA-Z0-9]+", f"{hits[0][0].topic} {hits[0][0].title} {hits[0][0].keywords}".lower())} if hits else set()
         out_of_scope = not hits or hits[0][1] < MIN_SCORE or not ((q_words & top_words) - {"אוויר", "יומ", "מימ", "אוכל", "גוף", "יד", "רגל", "ראש", "שיר", "יר"})
-        # Emergency breathing route: banner always (emerg_prefix above, every
-        # path incl. refusals). Without stated unconsciousness never guess
-        # CPR or age: route generic breathing distress to the breathing card,
-        # unless retrieval found a specific context (choking/asthma/allergy…).
-        if self._matches(BREATHING_PATTERNS, q) and not self._matches(UNCONSCIOUS_PATTERNS, q):
-            if out_of_scope or hits[0][0].id.startswith("cpr"):
-                card = next(c for c in self.chunks if c.id == "breathing-difficulty")
-                if self._matches(ABSENT_BREATHING_PATTERNS, q):
-                    body = ("בדקו מיד אם האדם מגיב ונושם כרגיל. אם אינו מגיב ואינו נושם כרגיל — "
-                            "התחילו החייאה לפי הנחיות מוקד 101. אם האדם מגיב — הושיבו אותו זקוף, "
-                            "שחררו בגדים לוחצים והישארו איתו עד להגעת הצוות.")
-                else:
-                    body = card.text
-                return {"type": "emergency",
-                        "text": f"{emerg_prefix}{body}\nמקור: {card.source_name} — {card.source_url}\n{DISCLAIMER}",
-                        "citations": [{"title": card.title, "source_name": card.source_name,
-                                       "source_url": card.source_url, "score": 1.0}],
-                        "retrieved": [{"id": card.id, "score": 1.0}] +
-                                     [{"id": c.id, "score": round(s, 3)} for c, s in hits if c.id != card.id][:2]}
         if out_of_scope:
             return {"type": "refusal_out_of_scope",
                     "text": emerg_prefix + "אין לי מידע אמין על זה במקורות הרשמיים שבמאגר, אז לא אמציא תשובה. בחירום חייג 101.",
                     "citations": []}
         top, score = hits[0]
-        emergency = emergency or top.id in EMERGENCY_IDS
+        # Age/responsiveness-specific cards need stated context even outside
+        # the distress route; an exact topic-title click is explicit context.
+        exact_title = q == top.title
+        if top.id.startswith(("cpr", "choking")) and not exact_title:
+            allowed = (top.id == "cpr-infant" and d["age"] == "infant"
+                       or top.id == "cpr-child" and d["age"] in {"child", "infant"}
+                       or top.id == "cpr-1" and d["age"] == "adult"
+                       or top.id == "choking-infant" and d["age"] == "infant"
+                       or top.id == "choking-child" and d["age"] == "child"
+                       or top.id == "choking-adult" and d["age"] == "adult"
+                       or top.id == "choking-pregnant" and d["pregnant"])
+            if not allowed:
+                generic = next(c for c in self.chunks if c.id == "breathing-difficulty")
+                body = ("ההנחיה הספציפית תלויה בגיל ובמצב התגובה, שלא צוינו — אין לנחש. "
+                        "בחירום חייגו 101 וציינו למוקד את הגיל ומצב התגובה.")
+                return self._card_answer(generic, emerg_prefix or
+                                         "⚠️ זה נשמע כמו חירום — חייגו מיד 101 ופעלו לפי הנחיות המוקד.\n",
+                                         body=body, hits=hits)
+        emergency = d["emergency"] or (exact_title and top.id in EMERGENCY_IDS)
         prefix = "⚠️ זה נשמע כמו חירום — חייגו מיד 101 ופעלו לפי הנחיות המוקד.\n" if emergency else ""
         return {
             "type": "emergency" if emergency else "answer",
@@ -273,7 +438,6 @@ class FirstAidRAG:
                            "source_url": top.source_url, "score": round(score, 3)}],
             "retrieved": [{"id": c.id, "score": round(s, 3)} for c, s in hits],
         }
-
 
 def build_llm_prompt(question: str, hits: list[tuple[Chunk, float]]) -> str:
     """How an LLM would be grounded: answer ONLY from chunks, cite, refuse otherwise."""

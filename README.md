@@ -20,7 +20,12 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   only. `src/grounded.py` adds optional grounded generation (strict source-only
   prompt, citation enforcement: answer rejected unless the source URL appears
   verbatim), disabled unless `OPENAI_API_KEY` is set; the site never uses it.
-- **Safety before retrieval:** emergency keywords → 101 first; diagnosis and
+- **Safety before retrieval:** structural distress detection (token/concept
+  based, negation-aware, separate from retrieval) → 101 banner always on
+  distress words, whatever retrieval finds; a specific card only when the
+  question states its context (age group, responsiveness, cause), otherwise
+  banner + generic guidance — age/responsiveness are never guessed, and a
+  positive statement ("מצליחה להכניס אוויר") is not distress. Diagnosis and
   dosage requests → refusal; low retrieval score / no exact word overlap →
   "not in my sources" refusal instead of a guess.
 - **Offline embeddings:** TF-IDF over word + character n-grams (NumPy only).
@@ -47,6 +52,7 @@ python evaluate.py       # metrics -> evaluation_results.json
 python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 python build_site.py     # regenerate docs/index.html from data/corpus.jsonl (single source)
 python smoke_test.py     # verify published HTML matches corpus/metrics/safety
+python tests/test_emergency_variations.py  # 37 emergency phrasings x Python+site JS
 ```
 
 ## Evaluation (242 questions total = 224 retrieval + 18 safety, `data/eval.jsonl`)

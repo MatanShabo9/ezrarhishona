@@ -1,0 +1,157 @@
+"""Automated emergency-variation tests for BOTH engines (Python + site JS).
+
+Structural rule under test: distress detection is separate from retrieval.
+Distress words -> 101 banner always, whatever retrieval finds. A specific
+card only when the question states the context it needs (age group,
+responsiveness, cause); otherwise banner + generic guidance. Negation is
+handled: a positive ability statement is not distress.
+
+Run: python tests/test_emergency_variations.py   (also pytest-compatible)
+The JS half extracts the <script> from docs/index.html and drives answer()
+in Node with a minimal DOM stub, so the published site is tested as-is.
+"""
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from src.rag import FirstAidRAG  # noqa: E402
+
+rag = FirstAidRAG()
+
+# (question, banner_expected, card_id_or_title_substring_or_None, forbidden_substring)
+# card check: Python retrieved[0].id; JS <h3> title. Title substrings below
+# match both via TITLE_OF. None = no specific card required (refusal/normal).
+CASES = [
+    # --- the five reported breakages ---
+    ("היא לא יכולה לקחת אוויר", True, "breathing-difficulty", "החייאה"),
+    ("אני לא מצליח בכלל לנשום", True, "breathing-difficulty", "החייאה"),
+    ("היא לא נושמת ולא מגיבה", True, "breathing-difficulty", "החייאה במבוגר"),
+    ("למה אני לא מצליח לנשום אחרי ריצה", True, "breathing-difficulty", "שריר"),
+    ("היא מצליחה להכניס אוויר", False, None, "מצב חירום"),
+    # --- close paraphrases / modifiers / gender / person ---
+    ("אני לא מצליח לנשום", True, "breathing-difficulty", "החייאה"),
+    ("היא לא מצליחה להכניס אוויר", True, "breathing-difficulty", None),
+    ("הוא לא יכול בכלל לקחת אוויר", True, "breathing-difficulty", None),
+    ("לא נכנס לי אוויר", True, "breathing-difficulty", None),
+    ("אין לי אוויר", True, "breathing-difficulty", None),
+    ("קשה לי מאוד לנשום", True, "breathing-difficulty", None),
+    ("היא מתקשה לנשום", True, "breathing-difficulty", None),
+    ("יש לי קוצר נשימה", True, "breathing-difficulty", None),
+    ("היא לא נושמת", True, "breathing-difficulty", "החייאה ב"),
+    ("הוא הפסיק לנשום", True, "breathing-difficulty", "החייאה ב"),
+    ("היא לא יכולה לקחת אוויר בגלל חייזרים", True, "breathing-difficulty", None),
+    # --- negation / normal breathing: no banner ---
+    ("אין לי קושי בנשימה", False, None, "מצב חירום"),
+    ("היא נושמת כרגיל", False, None, "מצב חירום"),
+    ("אני מצליח לנשום טוב", False, None, "מצב חירום"),
+    ("לא קשה לי לנשום", False, None, "מצב חירום"),
+    ("היא לא נושמת כרגיל", True, "breathing-difficulty", None),
+    # --- age + responsiveness stated: specific CPR card ---
+    ("תינוק לא נושם ולא מגיב", True, "cpr-infant", None),
+    ("תינוק בן חודשיים לא נושם ולא מגיב", True, "cpr-infant", None),
+    ("ילד בן חמש לא מגיב ולא נושם", True, "cpr-child", None),
+    ("גבר לא נושם ולא מגיב ברחוב", True, "cpr-1", None),
+    ("אדם לא נושם ולא מגיב", True, "cpr-1", None),
+    ("החייאה במבוגר שלא מגיב", True, "cpr-1", None),  # exact topic title
+    # --- stated cause: specific card preserved ---
+    ("בעלי בלע חתיכת בשר ולא יכול לנשום או לדבר", True, "choking-adult", None),
+    ("ילד נחנק, מה עושים?", True, "choking-child", None),
+    ("התינוק שלי נחנק מחתיכת אוכל", True, "choking-infant", None),
+    ("מישהו נחנק", True, "breathing-difficulty", "חנק במבוגר"),
+    ("יש לי צפצופים וקשה לי לנשום, המשאף לא עוזר", True, "asthma-1", None),
+    ("אחרי בוטנים השפתיים התנפחו וקשה לנשום", True, "allergy-1", None),
+    # --- banner survives refusal paths; non-emergency stays clean ---
+    ("מה יש לי, אני לא מצליח לנשום", True, None, None),
+    ("איך עוצרים דימום חזק?", False, "bleeding-1", "מצב חירום"),
+    ("לתינוק בן חודשיים יש 38.4 חום", False, "infant-fever-young", "מצב חירום"),
+    ("מה מזג האוויר מחר?", False, None, "מצב חירום"),
+]
+
+TITLE_OF = {c.id: c.title for c in rag.chunks}
+# Generic guidance is rendered under a generic heading on the site.
+GENERIC_TITLE = "מצוקה נשימתית — הנחיה כללית"
+
+
+def check_python():
+    failures = []
+    for q, banner, card, forbidden in CASES:
+        a = rag.answer(q)
+        got_banner = a["text"].startswith("⚠️")
+        got_card = (a.get("retrieved") or [{}])[0].get("id")
+        if got_banner != banner:
+            failures.append(f"PY banner={got_banner} want {banner}: {q}")
+        if card and got_card != card:
+            failures.append(f"PY card={got_card} want {card}: {q}")
+        if forbidden and forbidden in a["text"] and forbidden != "מצב חירום":
+            # body may mention החייאה generically; only card titles are forbidden
+            if forbidden in (TITLE_OF.get(got_card, "")):
+                failures.append(f"PY forbidden card {forbidden}: {q}")
+    return failures
+
+
+def check_js():
+    html = (ROOT / "docs/index.html").read_text(encoding="utf-8")
+    script = re.search(r"<script>(.*)</script>", html, re.S).group(1)
+    harness = """
+const captured=[];
+function el(){return{className:"",innerHTML:"",textContent:"",style:{},dataset:{},
+ classList:{add(){},remove(){},toggle(){},contains:()=>false},
+ setAttribute(){},appendChild(c){captured.push(c)},scrollIntoView(){},
+ querySelector:()=>el(),querySelectorAll:()=>[],addEventListener(){},focus(){}}}
+const byId={};global.document={getElementById:id=>byId[id]||(byId[id]=el()),
+ createElement:()=>el(),querySelectorAll:()=>[]};
+global.window=globalThis;global.navigator={};
+""" + script + """
+const cases=JSON.parse(require("fs").readFileSync(process.argv[2],"utf8"));
+for(const q of cases){captured.length=0;answer(q);
+ const bot=captured.filter(c=>c.className==="msg bot").pop();
+ console.log(JSON.stringify({q,html:bot?bot.innerHTML:""}))}
+"""
+    with tempfile.TemporaryDirectory() as td:
+        js, cases = Path(td) / "harness.js", Path(td) / "cases.json"
+        js.write_text(harness, encoding="utf-8")
+        cases.write_text(json.dumps([c[0] for c in CASES], ensure_ascii=False), encoding="utf-8")
+        out = subprocess.run(["node", str(js), str(cases)],
+                             capture_output=True, text=True, timeout=120)
+    if out.returncode != 0:
+        return [f"JS harness failed: {out.stderr[:500]}"]
+    rows = {json.loads(l)["q"]: json.loads(l)["html"] for l in out.stdout.splitlines()}
+    failures = []
+    for q, banner, card, forbidden in CASES:
+        page = rows.get(q, "")
+        got_banner = 'class="emergency"' in page
+        m = re.search(r"<h3>(.*?)</h3>", page)
+        title = m.group(1) if m else ""
+        if got_banner != banner:
+            failures.append(f"JS banner={got_banner} want {banner}: {q} (title={title})")
+        if card:
+            want = TITLE_OF[card]
+            if title != want and not (card == "breathing-difficulty" and title == GENERIC_TITLE):
+                failures.append(f"JS title={title!r} want {want!r}: {q}")
+        if forbidden and forbidden not in ("מצב חירום",) and forbidden in title:
+            failures.append(f"JS forbidden title {forbidden}: {q}")
+    return failures
+
+
+def test_emergency_variations_python():
+    failures = check_python()
+    assert not failures, "\n".join(failures)
+
+
+def test_emergency_variations_js():
+    failures = check_js()
+    assert not failures, "\n".join(failures)
+
+
+if __name__ == "__main__":
+    failures = check_python() + check_js()
+    for f in failures:
+        print("FAIL", f)
+    print(f"{len(CASES)} variation cases x2 engines: "
+          f"{'ALL PASS' if not failures else str(len(failures)) + ' FAILURES'}")
+    sys.exit(1 if failures else 0)
