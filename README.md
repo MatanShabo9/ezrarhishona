@@ -35,8 +35,7 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   listed as optional production backends in `requirements.txt`.
 
 ## Corpus & sources
-130 short paraphrased chunks in `data/corpus.jsonl` covering bleeding, burns, fractures, electrocution, CPR (adult/child), AED, choking (adult/infant), recovery position, stroke, seizure, anaphylaxis, snake/scorpion/bee, animal bites, nosebleed, sprain, head injury, poisoning, hypothermia, dehydration, eye injury, knocked-out tooth, asthma, low blood sugar, fainting, cardiac warning signs, anxiety, drowning, heat stroke/exhaustion, and calling 101, each citing its
-official source: Home Front Command (oref.org.il), MDA (mdais.org), and the
+130 short paraphrased chunks in `data/corpus.jsonl` covering bleeding, burns, fractures, electrocution, CPR (adult/child), AED, choking (adult/infant), recovery position, stroke, seizure, anaphylaxis, snake/scorpion/bee, animal bites, nosebleed, sprain, head injury, poisoning, hypothermia, dehydration, eye injury, knocked-out tooth, asthma, low blood sugar, fainting, cardiac warning signs, anxiety, drowning, heat stroke/exhaustion, and calling 101, each citing its official source (56 cards cite the general MDA BLS 2016 PDF, labelled as such with check date; the infant-fever card cites the Ministry of Health fever page, checked 23.12.2026): Home Front Command (oref.org.il), MDA (mdais.org), and the
 Ministry of Health (health.gov.il). No long copyrighted text is copied.
 
 ## Run
@@ -46,6 +45,8 @@ python app.py "איך עוצרים דימום חזק מהיד?"
 python app.py            # interactive
 python evaluate.py       # metrics -> evaluation_results.json
 python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
+python build_site.py     # regenerate docs/index.html from data/corpus.jsonl (single source)
+python smoke_test.py     # verify published HTML matches corpus/metrics/safety
 ```
 
 ![Web chat preview](web/preview.png)
@@ -55,7 +56,7 @@ python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 |---|---|
 | Hit@1 | 0.982 (220/224 retrieval questions) |
 | Hit@3 | 1.000 (224/224) |
-| MRR | 0.997 (224 retrieval questions) |
+| MRR | 0.990 (224 retrieval questions) |
 | Citation rate | 1.00 |
 | Refusal accuracy (diagnosis, dosage, out-of-scope) | 1.00 |
 | Emergency → 101 recall | 1.00 |
@@ -80,7 +81,8 @@ hybrid engine. Next steps: larger corpus and a held-out eval set.
 - `src/rag.py` — hybrid retrieval, guardrails · `src/embeddings.py` — optional semantic embeddings · `src/grounded.py` — optional grounded LLM (API-key gated)
 - `app.py` — CLI demo · `evaluate.py` — metrics · `tests/test_rag.py`
 - `web/` — Hebrew RTL chat UI (`server.py`, stdlib only, + `index.html`, `preview.png`)
-- `data/corpus.jsonl`, `data/eval.jsonl`
+- `data/corpus.jsonl`, `data/eval.jsonl`, `data/eval_heldout.jsonl`
+- `build_site.py` — single-source site build · `smoke_test.py` — published-site checks · `docs/index.html` — GitHub Pages demo
 
 ## Expansion + new-question set (130 topics)
 Corpus expanded 106→130 topics (official MDA/Ministry of Health/Home Front Command sources, short paraphrases). A fresh 40-question set (`data/eval_heldout.jsonl`, 36 retrieval + 4 safety) scored Hit@1 27/36 on first run; after general keyword fixes 33/36 — so the final number is tuned, not held-out. Main set after expansion: Hit@1 0.982 (220/224; 242 total incl. safety). Site adds Hebrew voice input (Web Speech, he-IL) and voice answer playback (speechSynthesis, he-IL, toggle to stop).

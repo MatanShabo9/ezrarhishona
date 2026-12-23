@@ -1,0 +1,27 @@
+"""Smoke test: published HTML must match corpus + key safety/metric strings.
+Run: python smoke_test.py   (exit 1 on failure)
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+corpus = [json.loads(l) for l in (ROOT / "data/corpus.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+html = (ROOT / "docs/index.html").read_text(encoding="utf-8")
+m = re.search(r"const CORPUS = (\[.*?\]);", html, re.S)
+site = json.loads(m.group(1)) if m else []
+checks = {
+    "site topic count == corpus": len(site) == len(corpus),
+    "site ids == corpus ids": [c["id"] for c in site] == [c["id"] for c in corpus],
+    "count text matches": f"{len(corpus)} נושאים" in html,
+    "metric 0.982 not 0.996": "0.982" in html and "0.996" not in html,
+    "feminine emergency pattern": "לא נושמת" in html,
+    "emergency banner all paths": "emergBanner" in html,
+    "menu button present": 'id="menuBtn"' in html,
+    "repo link present": "github.com/MatanShabo9/ezrarhishona" in html,
+    "infant fever in site": any(c["id"] == "infant-fever-young" for c in site),
+}
+for name, ok in checks.items():
+    print(("PASS " if ok else "FAIL ") + name)
+sys.exit(0 if all(checks.values()) else 1)

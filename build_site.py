@@ -1,0 +1,21 @@
+"""Build docs/index.html corpus from data/corpus.jsonl (single source of truth).
+
+Replaces the CORPUS array and every hard-coded topic count in the page, so the
+published site can never drift from the Python corpus again.
+Run: python build_site.py
+"""
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+corpus = [json.loads(l) for l in (ROOT / "data/corpus.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+html_path = ROOT / "docs/index.html"
+html = html_path.read_text(encoding="utf-8")
+html, n = re.subn(r"const CORPUS = \[.*?\];", "const CORPUS = " + json.dumps(corpus, ensure_ascii=False) + ";", html, count=1, flags=re.S)
+assert n == 1, "CORPUS array not found"
+count = len(corpus)
+html = re.sub(r"\b\d+ נושאים", f"{count} נושאים", html)
+html = re.sub(r"\b\d+ נושאי", f"{count} נושאי", html)
+html_path.write_text(html, encoding="utf-8")
+print(f"built docs/index.html with {count} topics from data/corpus.jsonl")
