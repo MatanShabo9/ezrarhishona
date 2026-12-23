@@ -11,7 +11,7 @@
 // Chromium binary. Set CHROME_BIN if chromium is not on PATH.
 // Run: node tests/test_browser.mjs   (exit 1 on any failure)
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -74,7 +74,7 @@ const CASES = [
   ["הילד נחנק והאישה לא נושמת ולא מגיבה", true, "הנחיה כללית", "החייאה ב"],  // Round 8: agonal breathing is NOT recovery; gate -> generic on doubt
   ["הוא לא מגיב ונושם לאט ובקושי", true, "הנחיה כללית", "תנוחת"],
   ["הוא הפסיק להגיב ונושם לאט", true, "הנחיה כללית", "תנוחת"],
-  ["גבר לא מגיב ונושם לאט ובקושי", true, "החייאה במבוגר", "תנוחת"],
+  ["גבר לא מגיב ונושם לאט ובקושי", true, "הנחיה כללית", "תנוחת"],
   ["אובדן הכרה והוא נושם כרגיל", true, "תנוחת התאוששות", "החייאה"],
   ["אין לי שום סימן של חרדה אבל קשה לי לנשום", true, "קושי בנשימה", "חרדה"],
   ["מדמם ממש חזק והוא לא עוצר", true, "דימום", null],
@@ -84,7 +84,7 @@ const CASES = [
   ["אישה נושמת כרגיל וילד בן 6 נחנק", true, "חנק", null],
   // Round 9: recovery only on explicitly normal breathing
   ["היא לא מגיבה ונושמת בנשימות חטופות", true, "הנחיה כללית", "תנוחת"],
-  ["גבר לא מגיב ונושם פעם בכמה שניות", true, "החייאה במבוגר", "תנוחת"],
+  ["גבר לא מגיב ונושם פעם בכמה שניות", true, "הנחיה כללית", "תנוחת"],
   ["הוא לא מגיב ונושם עם הפסקות ארוכות", true, "הנחיה כללית", "תנוחת"],
   ["היא לא מגיבה ונושמת בנשימות רדודות", true, "הנחיה כללית", "תנוחת"],
   ["הוא איבד הכרה אבל נושם כרגיל", true, "תנוחת התאוששות", "החייאה"],
@@ -92,6 +92,16 @@ const CASES = [
   ["דימום כבד שלא מפסיק", true, "דימום", null],
   ["בן חמישה וחצי חודשים לא נושם ולא מגיב", true, "תינוק", "החייאה בילד"],
 ];
+
+const GATE_CASES = new Map(JSON.parse(readFileSync(join(ROOT, "tests", "breathing_gate_cases.json"), "utf8")));
+const SIDE_IDS = new Set(["recovery-1", "recovery-pregnant", "alcohol-poisoning",
+  "overdose-1", "febrile-seizure", "labor-1"]);
+const CORPUS_ROWS = readFileSync(join(ROOT, "data", "corpus.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
+const TITLE_OF = new Map(CORPUS_ROWS.map(c => [c.id, c.title]));
+const GENERIC_TITLE = "מצוקה נשימתית — הנחיה כללית";
+const sideWords = /תנוחת התאוששות|על הצד|על צד שמאל/;
+const isDispatcherText = text => text.includes("חייגו מיד 101. בדקו מיד אם האדם מגיב ונושם כרגיל")
+  && text.includes("התחילו החייאה לפי הנחיות המוקד") && !sideWords.test(text);
 
 const chrome = spawn(CHROME, [
   "--headless=new", "--disable-gpu", "--no-sandbox",
@@ -156,8 +166,8 @@ check("130 topics rendered", await evaluate(
 check("EMERG_IDS defined in page", await evaluate(
   `typeof EMERG_IDS !== 'undefined' && EMERG_IDS.has('cpr-1')`));
 
-for (const [q, banner, titleIn, titleOut] of CASES) {
-  const got = await evaluate(`(() => {
+async function submit(q) {
+  return await evaluate(`(() => {
     const before = document.querySelectorAll('.msg.bot').length;
     const input = document.getElementById('q');
     input.value = ${JSON.stringify(q)};
@@ -169,9 +179,13 @@ for (const [q, banner, titleIn, titleOut] of CASES) {
     return {
       banner: !!last.querySelector('.emergency'),
       title: (last.querySelector('h3') || {}).textContent || '',
-      text: last.innerText.slice(0, 600),
+      text: last.innerText,
     };
   })()`);
+}
+
+for (const [q, banner, titleIn, titleOut] of CASES.filter(row => !GATE_CASES.has(row[0]))) {
+  const got = await submit(q);
   const conditional = banner && /101 אם קשה|אם קשה או מחמיר|קשה או לא משתפר/.test(got.text || "");
   const bleedOrderBad = banner && got.title.includes("דימום") && (got.text || "").includes("בפציעה קלה")
     && got.text.indexOf("בפציעה קלה") < got.text.indexOf("לוחצים ישירות");
@@ -181,6 +195,62 @@ for (const [q, banner, titleIn, titleOut] of CASES) {
   check(JSON.stringify(q), ok,
     `banner=${got.banner} (want ${banner}) title=${JSON.stringify(got.title)} ${got.error || ""}`);
 }
+
+for (const [q, expected] of GATE_CASES) {
+  const got = await submit(q);
+  const isDispatch = expected === "dispatch";
+  check(`central gate ${JSON.stringify(q)}`, !got.error && got.banner && (
+    isDispatch ? got.title === GENERIC_TITLE && isDispatcherText(got.text) && got.text.includes("דום לב")
+      : got.title === TITLE_OF.get(expected) && sideWords.test(got.text)
+        && got.text.includes("רק אם ברור שהאדם נושם כרגיל כרגע")), JSON.stringify(got));
+}
+
+// Every topic remains reachable by click and by exact-title form submission.
+// Topics with side-lying text must resolve to dispatcher guidance in both.
+const inventory = await evaluate(`(() => {
+  const expected = ${JSON.stringify(CORPUS_ROWS.map(({id, title}) => ({id, title, gated: SIDE_IDS.has(id)})))};
+  const buttons = [...document.querySelectorAll('#topics .topic')];
+  const missedClicks = [], missedTyped = [];
+  const chat = document.getElementById('chat');
+  const bot = () => chat.querySelector('.msg.bot');
+  const valid = (result, item) => {
+    const heading = result?.querySelector('h3')?.textContent;
+    return !!result?.querySelector('.meta a') && (item.gated
+      ? heading === ${JSON.stringify(GENERIC_TITLE)} && !!result.querySelector('.emergency')
+        && result.querySelector('ol').innerText.includes('בדקו מיד אם האדם מגיב ונושם כרגיל')
+        && !/תנוחת התאוששות|על הצד|על צד שמאל/.test(result.innerText)
+      : heading === item.title);
+  };
+  for(const item of expected){
+    chat.replaceChildren();
+    buttons.find(btn => btn.dataset.q === item.title)?.click();
+    if(!valid(bot(),item))missedClicks.push(item.id);
+    chat.replaceChildren();
+    document.getElementById('q').value=item.title;
+    document.getElementById('send').click();
+    if(!valid(bot(),item))missedTyped.push(item.id);
+  }
+  chat.replaceChildren();
+  return {missedClicks,missedTyped};
+})()`);
+check("130 topic clicks: 124 original titles + 6 guarded topics", inventory.missedClicks.length === 0, JSON.stringify(inventory));
+check("130 exact-title submissions: 124 original titles + 6 guarded topics", inventory.missedTyped.length === 0, JSON.stringify(inventory));
+
+// Check what the actual copy and speech buttons receive, not only the DOM.
+await submit("גבר לא מגיב, שתה המון אלכוהול ומקיא");
+const outputs = await evaluate(`(() => {
+  const result = { copy:'', speech:'' };
+  const originalSpeak = speechSynthesis.speak;
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:t=>{result.copy=t;return Promise.resolve()}}});
+  speechSynthesis.speak = utterance => {result.speech=utterance.text};
+  try {
+    const reply = document.querySelector('.msg.bot:last-child');
+    reply.querySelector('.copy:not(.speak)').click();
+    reply.querySelector('.speak').click();
+  } finally { delete navigator.clipboard; speechSynthesis.speak=originalSpeak; }
+  return result;
+})()`);
+check("alcohol fallback copy and speech use dispatcher text", isDispatcherText(outputs.copy) && isDispatcherText(outputs.speech), JSON.stringify(outputs));
 
 // Topic click = explicit context: CPR topic shows banner; menu aria resets
 const topic = await evaluate(`(() => {

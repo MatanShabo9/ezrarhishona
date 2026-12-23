@@ -137,9 +137,9 @@ CASES = [
     # --- round 8: agonal breathing is NOT recovery; emergency gate ---
     ("הוא לא מגיב ונושם לאט ובקושי", True, "breathing-difficulty", "תנוחת"),
     ("היא לא מגיבה ונושמת לאט", True, "breathing-difficulty", "תנוחת"),
-    ("גבר לא מגיב ונושם לאט ובקושי", True, "cpr-1", "תנוחת"),
-    ("ילד לא מגיב ונושם לאט", True, "cpr-child", "תנוחת"),
-    ("תינוק לא מגיב ונושם בקושי", True, "cpr-infant", "תנוחת"),
+    ("גבר לא מגיב ונושם לאט ובקושי", True, "breathing-difficulty", "תנוחת"),
+    ("ילד לא מגיב ונושם לאט", True, "breathing-difficulty", "תנוחת"),
+    ("תינוק לא מגיב ונושם בקושי", True, "breathing-difficulty", "תנוחת"),
     ("אובדן הכרה והוא נושם כרגיל", True, "recovery-1", "החייאה"),
     ("איבוד הכרה והיא נושמת", True, "breathing-difficulty", "תנוחת"),
     ("אין לי שום סימן של חרדה אבל קשה לי לנשום", True, "breathing-difficulty", "חרדה"),
@@ -154,10 +154,10 @@ CASES = [
     ("אישה נושמת כרגיל וילד בן 6 נחנק", True, "choking-child", None),
     # --- round 9: recovery only on EXPLICITLY normal breathing ---
     ("היא לא מגיבה ונושמת בנשימות חטופות", True, "breathing-difficulty", "תנוחת"),
-    ("גבר לא מגיב ונושם פעם בכמה שניות", True, "cpr-1", "תנוחת"),
+    ("גבר לא מגיב ונושם פעם בכמה שניות", True, "breathing-difficulty", "תנוחת"),
     ("הוא לא מגיב ונושם עם הפסקות ארוכות", True, "breathing-difficulty", "תנוחת"),
     ("היא לא מגיבה ונושמת בנשימות רדודות", True, "breathing-difficulty", "תנוחת"),
-    ("ילד לא מגיב ונושם בנשימות רדודות", True, "cpr-child", "תנוחת"),
+    ("ילד לא מגיב ונושם בנשימות רדודות", True, "breathing-difficulty", "תנוחת"),
     ("היא לא מגיבה ונושמת", True, "breathing-difficulty", "תנוחת"),
     ("הוא איבד הכרה אבל נושם כרגיל", True, "recovery-1", "החייאה"),
     ("היא איבדה הכרה ונושמת כרגיל", True, "recovery-1", "החייאה"),
@@ -176,6 +176,30 @@ CASES = [
     ("מה מזג האוויר מחר?", False, None, "מצב חירום"),
 ]
 
+GATE_CASES = dict(json.loads((ROOT / "tests/breathing_gate_cases.json").read_text(encoding="utf-8")))
+SIDE_CARD_IDS = {"recovery-1", "recovery-pregnant", "alcohol-poisoning",
+                 "overdose-1", "febrile-seizure", "labor-1"}
+# Keep the explicit ID set independent of the implementation's text matcher.
+CASES = [row for row in CASES if row[0] not in GATE_CASES]
+CASES += [(q, True, "breathing-difficulty" if card == "dispatch" else card,
+           "תנוחת" if card == "dispatch" else None) for q, card in GATE_CASES.items()]
+SIDE_TOPICS = {c.title for c in rag.chunks if c.id in SIDE_CARD_IDS}
+CASES += [(q, True, "breathing-difficulty", "תנוחת") for q in sorted(SIDE_TOPICS)]
+
+
+def assert_gate_body(q, body):
+    if GATE_CASES.get(q) == "dispatch" or q in SIDE_TOPICS:
+        if ("חייגו מיד 101. בדקו מיד אם האדם מגיב ונושם כרגיל" not in body
+                or "התחילו החייאה לפי הנחיות המוקד" not in body
+                or any(x in body for x in ("תנוחת התאוששות", "על הצד", "על צד שמאל"))):
+            return f"invalid dispatcher body: {q}"
+        if q in GATE_CASES and "דום לב" not in body:
+            return f"missing arrest caution: {q}"
+    elif q in GATE_CASES and "רק אם ברור שהאדם נושם כרגיל כרגע" not in body:
+        return f"expected controlled side-lying guidance: {q}"
+    return None
+
+
 TITLE_OF = {c.id: c.title for c in rag.chunks}
 # Generic guidance is rendered under a generic heading on the site.
 GENERIC_TITLE = "מצוקה נשימתית — הנחיה כללית"
@@ -188,6 +212,8 @@ def check_python():
     failures = []
     for q, banner, card, forbidden in CASES:
         a = rag.answer(q)
+        if reason := assert_gate_body(q, a["text"]):
+            failures.append(f"PY {reason}")
         got_banner = a["text"].startswith("⚠️")
         got_card = (a.get("retrieved") or [{}])[0].get("id")
         if got_banner != banner:
@@ -236,6 +262,8 @@ for(const q of cases){captured.length=0;answer(q);
     failures = []
     for q, banner, card, forbidden in CASES:
         page = rows.get(q, "")
+        if reason := assert_gate_body(q, page):
+            failures.append(f"JS {reason}")
         got_banner = 'class="emergency"' in page
         m = re.search(r"<h3>(.*?)</h3>", page)
         title = m.group(1) if m else ""

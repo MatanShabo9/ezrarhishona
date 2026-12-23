@@ -18,11 +18,16 @@ assert n == 1, "CORPUS array not found"
 # never reference an undefined set (that broke every answer once).
 import sys
 sys.path.insert(0, str(ROOT))
-from src.rag import EMERGENCY_IDS
+from src.rag import BREATHING_SAFETY, EMERGENCY_IDS
 html, n = re.subn(r"const EMERG_IDS=new Set\(\[.*?\]\);",
                   "const EMERG_IDS=new Set(" + json.dumps(sorted(EMERGENCY_IDS), ensure_ascii=False) + ");",
                   html, count=1, flags=re.S)
 assert n == 1, "EMERG_IDS definition not found"
+# Inject the same safety grammar and dispatcher wording used by Python.
+html, n = re.subn(r"^const BREATHING_SAFETY=.*;$",
+                  lambda _: "const BREATHING_SAFETY=" + json.dumps(BREATHING_SAFETY, ensure_ascii=False) + ";",
+                  html, count=1, flags=re.M)
+assert n == 1, "BREATHING_SAFETY definition not found"
 count = len(corpus)
 html = re.sub(r"\b\d+ נושאים", f"{count} נושאים", html)
 html = re.sub(r"\b\d+ נושאי", f"{count} נושאי", html)

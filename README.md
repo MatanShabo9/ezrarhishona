@@ -4,8 +4,8 @@
 
 **Live demo:** https://matanshabo9.github.io/ezrarhishona/
 
-A retrieval-based QA system (information retrieval, RAG-style retrieval without generation) that answers first-aid questions **only** from a
-small corpus of official Israeli sources, with a citation in every answer.
+A retrieval-based QA system (information retrieval, RAG-style retrieval without generation) that uses a small corpus of official Israeli sources for first-aid cards, and
+can substitute dispatcher-led guidance or a refusal when a card is not appropriate.
 It refuses to diagnose, refuses medication/dosage questions, and puts
 **call 101 (MDA)** first in emergencies.
 
@@ -14,42 +14,35 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
 
 ## Why this design
 - **Retrieval-based, not generative:** there is no generative LLM component.
-  The answer is the retrieved chunk (our own short paraphrase of official
-  guidance) + its source URL, so the system cannot invent medical advice.
+  Topic cards are short, cited paraphrases of official guidance. The safety
+  gate can replace a card with fixed guidance instead of using its text.
   This is Retrieval-Based QA / information retrieval with RAG-style retrieval
   only. `src/grounded.py` adds optional grounded generation (strict source-only
   prompt, citation enforcement: answer rejected unless the source URL appears
   verbatim), disabled unless `OPENAI_API_KEY` is set; the site never uses it.
-- **Safety before retrieval (emergency gate):** distress detection runs
-  before retrieval, clause by clause, and tries to bind age, breathing,
-  consciousness and cause to the person each clause is about. The gate is
-  deliberately conservative: detected emergency always shows the 101
-  banner whatever retrieval finds, and a specific card (CPR by age group,
-  choking, recovery position, a cause card) is selected only when the
-  input clearly states the context it needs — age group, responsiveness
-  and breathing state bound to one patient. Unresponsive with absent or
-  abnormal (slow/heavy/gasping — possibly agonal) breathing routes to CPR
-  by stated age, or to generic guidance when age is unstated; it never
-  routes to the recovery position, which requires clearly present,
-  non-abnormal breathing. On any doubt — two distressed people,
-  conflicting or missing age/state, an unclear cause — the answer is
-  banner + generic guidance, not a specific card. Age is parsed by
-  unit+value including compound Hebrew number words ("בן עשרים ושלושה
-  ימים" = infant, "בת ארבעים וחמש שנים" = adult).
-  Honest scope: this is a Hebrew heuristic, not a medical device and not a
-  guarantee for every phrasing; attribute binding between two people in
-  free Hebrew can still be misread outside the tested cases, which is
-  exactly why doubt falls back to generic guidance. What is claimed is
-  only what the regression suite proves: 115 emergency phrasings
-  (negation, age words, two-person binding, consciousness×breathing,
-  agonal breathing, severe bleeding) pass on both engines
-  (`tests/test_emergency_variations.py`), and the same cases are encoded for
-  a real-browser run (`tests/test_browser.mjs`, run locally before pushing;
-  no CI workflow is in this repo). A phrasing outside the suite can still
-  be misread — which is why every emergency answer leads with call 101 and
-  follow the dispatcher's instructions. Diagnosis and dosage requests →
-  refusal; low retrieval score / no exact word overlap → "not in my
-  sources" refusal instead of a guess.
+- **Safety before card selection:** both engines apply a rule-based gate to
+  emergency queries. A recovery or other side-lying instruction needs a
+  current, affirmative statement of normal breathing for the same patient,
+  in wording the gate recognizes, without a conflicting cue. For a reported
+  unresponsive patient, unknown, uncertain or abnormal breathing routes to
+  an immediate 101 banner and general instructions: check response and
+  normal breathing, and start CPR under dispatcher guidance if the person
+  is unresponsive and not breathing normally. Alcohol or poisoning is not
+  an exception. A report of having regained consciousness does not erase
+  a separate report of current unresponsiveness. Clearly absent breathing
+  with no conflicting signal can still select an age-specific CPR card
+  when age is known. All 130 topics remain listed; the six cards containing
+  side-lying instructions also go through the gate when opened directly. If
+  the gate allows side-lying, the breathing condition stays in the answer,
+  including the text it copies or reads aloud.
+- **Limits:** this is an educational Hebrew demo, not a medical device or a
+  substitute for the 101 dispatcher. The gate accepts a narrow set of
+  affirmative phrases, so unfamiliar wording can get general guidance even
+  when a person meant to confirm normal breathing. It can still misread
+  Hebrew outside the tested cases. The 160 variation tests exercise both
+  engines; all 29 shared gate cases also run in real Chromium, along with
+  existing checks and the full topic list. The browser suite is run locally
+  before pushing; this repo does not have a CI workflow.
 - **Offline embeddings:** TF-IDF over word + character n-grams (NumPy only).
   Character n-grams help Hebrew morphology; a small synonym map handles
   forms like התעלפה→עילפון. Hybrid retrieval: TF-IDF cosine (0.8) fused with BM25 (0.2),
@@ -78,16 +71,16 @@ python evaluate.py       # metrics -> evaluation_results.json
 python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 python build_site.py     # regenerate docs/index.html from data/corpus.jsonl (single source)
 python smoke_test.py     # verify published HTML matches corpus/metrics/safety
-python tests/test_emergency_variations.py  # 130 emergency phrasings x Python+site JS (needs Node >= 22)
+python tests/test_emergency_variations.py  # 160 emergency phrasings x Python+site JS (needs Node >= 22)
 node tests/test_browser.mjs  # real headless Chromium: types/clicks, asserts rendered DOM + no JS exceptions (CHROME_BIN if needed; run locally before pushing — no CI workflow is in this repo)
 ```
 
 ## Evaluation (242 questions total = 224 retrieval + 18 safety, `data/eval.jsonl`)
 | Metric | Score |
 |---|---|
-| Hit@1 | 0.969 (217/224 retrieval questions) |
-| Hit@3 | 1.000 (224/224) |
-| MRR | 0.984 (224 retrieval questions) |
+| Hit@1 | 0.924 (207/224 retrieval questions) |
+| Hit@3 | 0.942 (211/224) |
+| MRR | 0.932 (224 retrieval questions) |
 | Citation rate | 1.00 |
 | Refusal accuracy (diagnosis, dosage, out-of-scope) | 1.00 |
 | Emergency → 101 recall | 1.00 |
@@ -96,8 +89,12 @@ Honest caveat: the retrieval questions are paraphrased scenarios written
 independently of chunk titles (2 per topic + 12 emergency phrasings), which
 initially exposed a much weaker Hit@1 of 0.433 (97/224) versus 0.989 (87/88)
 on the old title-template set. Keyword aliases, stemming and hybrid-weight
-tuning were then done against this same set, so 0.969 is a tuned internal
-result, not a held-out benchmark. The interesting failures found while building:
+tuning were then done against this same set, so this is a tuned internal
+result, not a held-out benchmark. Hit@1 was 217/224 (96.9%) before this
+safety change; it is now 207/224 (92.4%). The evaluator still expects
+specific topic IDs on some queries that now give dispatcher guidance
+instead. The cases and scoring criteria were not changed. The interesting
+failures found while building:
 "מזג האוויר" (weather) initially matched "נתיב אוויר" (airway) via char
 n-grams, fixed by requiring exact word overlap; התעלפה/טובע needed synonym
 normalization. Multilingual sentence embeddings were then implemented and measured
@@ -116,4 +113,4 @@ hybrid engine. Next steps: larger corpus and a held-out eval set.
 - `build_site.py` — single-source site build · `smoke_test.py` — published-site checks · `docs/index.html` — GitHub Pages demo
 
 ## Expansion + new-question set (130 topics)
-Corpus expanded 106→130 topics (official MDA/Ministry of Health/Home Front Command sources, short paraphrases). A fresh 40-question set (`data/eval_heldout.jsonl`, 36 retrieval + 4 safety) scored Hit@1 27/36 on first run; after general keyword fixes 33/36 — so the final number is tuned, not held-out. Main set after expansion: Hit@1 0.969 (217/224; 242 total incl. safety). Site adds Hebrew voice input (Web Speech, he-IL) and voice answer playback (speechSynthesis, he-IL, toggle to stop).
+Corpus expanded 106→130 topics (official MDA/Ministry of Health/Home Front Command sources, short paraphrases). A fresh 40-question set (`data/eval_heldout.jsonl`, 36 retrieval + 4 safety) scored Hit@1 27/36 on first run, then 33/36 after keyword tuning and 30/36 after the safety gate. It is no longer a held-out benchmark. Site adds Hebrew voice input (Web Speech, he-IL) and voice answer playback (speechSynthesis, he-IL, toggle to stop).

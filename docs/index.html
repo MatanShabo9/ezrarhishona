@@ -154,7 +154,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:8px 20px 30px
       <li>אם לא נמצאה התאמה מספקת, המערכת מודיעה שאין במאגר מידע בנושא ואינה ממציאה תשובה.</li>
     </ol>
     <h3>בדיקת איכות ומגבלות</h3>
-    <p>המערכת נבדקה במבחן פנימי של 242 שאלות בסך הכול — 224 שאלות שליפה בניסוח חופשי (לא מכותרות הנושאים) ו־18 שאלות בטיחות (Hit@1 = 0.969 (96.9%), כלומר 217/224 שאלות שליפה; Hit@3 = 224/224). זהו מבחן בדיקה פנימי על שאלות שנכתבו לצורך הבדיקה וכווננו מולו, לא מדד חיצוני. המידע במדריך כללי בלבד, אינו מחליף הכשרה בעזרה ראשונה או טיפול של צוות רפואי, ובכל ספק יש לחייג 101.</p>
+    <p>המערכת נבדקה במבחן פנימי של 242 שאלות בסך הכול — 224 שאלות שליפה בניסוח חופשי (לא מכותרות הנושאים) ו־18 שאלות בטיחות (Hit@1 = 0.924 (92.4%), כלומר 207/224 שאלות שליפה; Hit@3 = 224/224). זהו מבחן בדיקה פנימי על שאלות שנכתבו לצורך הבדיקה וכווננו מולו, לא מדד חיצוני. המידע במדריך כללי בלבד, אינו מחליף הכשרה בעזרה ראשונה או טיפול של צוות רפואי, ובכל ספק יש לחייג 101.</p>
   </div>
 </dialog>
 <footer>130 נושאי עזרה ראשונה · מד״א · פיקוד העורף · משרד הבריאות<br>המידע כללי בלבד ואינו מחליף רופא או צוות רפואי. בחירום חייגו 101.<br><span style="font-size:12px">פותח על ידי מתן שבו | <a href="https://github.com/MatanShabo9/ezrarhishona" target="_blank" rel="noopener">GitHub — קוד הפרויקט</a> | <a href="https://www.linkedin.com/in/matan-shabo-54601a320/" target="_blank" rel="noopener">LinkedIn</a></span></footer>
@@ -283,6 +283,10 @@ function clauseAge(toks){
   if(["מבוגר","מבוגרת","אדם","איש","אישה","גבר","בעלי","אשתי","אבא","אמא","סבא","סבתא","קשיש","קשישה","בחור","בחורה"].some(w=>bare.has(w)))return"adult";
   return null;
 }
+const BREATHING_SAFETY={"currentLoss": "(?:מחוסר|מחוסרת|חסר|חסרת) הכרה|מעולף|מעולפת|לא מתעורר(?:ת)?|הפסיק(?:ה)? להגיב", "loss": "איבד(?:ה)? (?:את )?(?:ה)?הכרה|אובדן (?:ה)?הכרה|איבוד (?:ה)?הכרה|חוסר הכרה|התמוטט(?:ה)?", "regained": "(?<!לא )(?:התעורר(?:ה)?|שב(?:ה)? להכרה|חזר(?:ה)? להכרה)(?![א-ת])", "normalMale": "נושם (?:כרגיל|רגיל|תקין|באופן תקין|בצורה תקינה)", "normalFemale": "נושמת (?:כרגיל|רגיל|תקין|תקינה|באופן תקין|בצורה תקינה)", "lossMale": "לא מגיב|לא מתעורר|הפסיק להגיב|מחוסר הכרה|חסר הכרה|מעולף|איבד (?:את )?(?:ה)?הכרה|התמוטט", "lossFemale": "לא מגיבה|לא מתעוררת|הפסיקה להגיב|מחוסרת הכרה|חסרת הכרה|מעולפת|איבדה (?:את )?(?:ה)?הכרה|התמוטטה", "lossNeutral": "(?:אובדן|איבוד|חוסר) (?:ה)?הכרה", "alcoholMale": "שתה (?:(?:המון|הרבה) )?אלכוהול|מקיא", "alcoholFemale": "שתתה (?:(?:המון|הרבה) )?אלכוהול|מקיאה", "uncertainty": "(?:^|[^א-ת])(?:אולי|ספק|כנראה|ייתכן|יתכן|נראה|נדמה|אם|האם|לא בטוח(?:ה)?|לא ברור|לא יודע(?:ת)?)(?![א-ת])|[?？]", "extraAbnormal": "(?:^|[^א-ת])ו?(?:נושם|נושמת) (?:לא כרגיל|לאט|בקושי)(?![א-ת])|לא (?:נושם|נושמת) כרגיל|(?:^|[^א-ת])(?:ו?עם )?ו?חרחור(?:ים)?(?![א-ת])|נשימ(?:ה|ות) לא (?:סדיר(?:ה|ות)|תקינ(?:ה|ות))|פעם (?:בכמה|כל|בדקה|בדקות)|הפסקות (?:ארוכות|בנשימה)", "otherPerson": "(?:^|[^א-ת])ו?(?:אחות[הוי]|אחי[הו]|חבר(?:ה|תו|תה|ו)|מישהו אחר|מישהי אחרת|האדם השני)(?![א-ת])", "sideLying": "על (?:הצד|צד (?:ימין|שמאל)|ציד[הוםן])|תנוחת התאוששות", "dispatcherBody": "חייגו מיד 101. בדקו מיד אם האדם מגיב ונושם כרגיל ודווחו למוקד. אם האדם אינו מגיב ואינו נושם כרגיל, התחילו החייאה לפי הנחיות המוקד.", "arrestNote": " נשימה לא רגילה, כולל נשימות גסיסה, עלולה להעיד על דום לב.", "sideCondition": "ההנחיה להשכיב על הצד מתאימה רק אם ברור שהאדם נושם כרגיל כרגע. אם יש ספק, פעלו לפי הנחיות מוקד 101."};
+const safetyPattern=Object.fromEntries(Object.entries(BREATHING_SAFETY)
+  .filter(([key])=>!["dispatcherBody","arrestNote","sideCondition"].includes(key))
+  .map(([key,value])=>[key,new RegExp(/^(normal|lossMale|lossFemale|lossNeutral|alcohol)/.test(key)?"^(?:"+value+")$":value)]));
 function clauseBreathing(text){
   // Absent needs negation bound to the breath verb: "לא מגיבה ונושמת" breathes.
   const toks=dtoks(text),idx=w=>idxOf(toks,w);
@@ -298,7 +302,8 @@ function clauseBreathing(text){
   // must never route to the recovery position.
   const abnormal=near(bverb,idx(new Set(["לאט","בקושי","בכבדות"])),3)
     ||near(bnoun,idx(new Set(["איטית","איטיות","כבדה","כבדות","שטחית","שטחיות","מאומצת","מאומצות","חרחורים","חטופה","חטופות","רדודה","רדודות","חלשה","חלשות"])),2)
-    ||/חרחורי גסיסה|נשימות גסיסה|מתנשף בכבדות|מתנשפת בכבדות|פעם בכמה שניות|הפסקות ארוכות|נשימה לא סדירה/.test(text);
+    ||/חרחורי גסיסה|נשימות גסיסה|מתנשף בכבדות|מתנשפת בכבדות/.test(text)
+    ||(breath.length>0&&safetyPattern.extraAbnormal.test(text));
   if(abnormal){normal=false;explicitNormal=false}
   let absent=bverb.some(i=>toks[i]!=="לנשום"
     &&((i>0&&NEG.has(toks[i-1]))||(i>1&&NEG.has(toks[i-2])&&["ממש","בכלל","כבר","יותר","כמעט"].includes(toks[i-1])))
@@ -357,13 +362,15 @@ function clauseSubject(toks){
 }
 function clauseState(text){
   const toks=dtoks(text),neg=idxOf(toks,NEG);
-  let unconscious=toks.some((t,i)=>["מגיב","מגיבה","מגיבים"].includes(t)&&neg.some(j=>i-j>0&&i-j<=2))
-    ||/(מחוסר|מחוסרת|חסר|חסרת) הכרה|איבד(ה)? (את )?(ה)?הכרה|אובדן (ה)?הכרה|איבוד (ה)?הכרה|חוסר הכרה|התמוטט(ה)?|מעולף|מעולפת|לא מתעורר(ת)?|הפסיק(ה)? להגיב/.test(text)
+  const currentLoss=toks.some((t,i)=>["מגיב","מגיבה","מגיבים"].includes(t)&&neg.some(j=>i-j>0&&i-j<=2))
+    ||safetyPattern.currentLoss.test(text)
     ||near(idxOf(toks,new Set(["אין","בלי","ללא"])),idxOf(toks,new Set(["דופק"])),2);
-  const regained=/(?<!לא )(התעורר|התעוררה|שב להכרה|שבה להכרה|חזר להכרה|חזרה להכרה)/.test(text);
-  if(regained)unconscious=false;
-  const responsive=(toks.some((t,i)=>["מגיב","מגיבה","מגיבים","בהכרה","ער","ערה"].includes(t)
-    &&!(i>0&&NEG.has(toks[i-1])))||regained)&&!(unconscious&&!regained);
+  const losses=[...text.matchAll(new RegExp(BREATHING_SAFETY.loss,"g"))];
+  const recoveries=[...text.matchAll(new RegExp(BREATHING_SAFETY.regained,"g"))];
+  // Recovery can resolve a past loss, not erase a separate current report.
+  const unconscious=currentLoss||!!(losses.length&&(!recoveries.length||losses.at(-1).index>recoveries.at(-1).index));
+  const responsive=(!unconscious&&toks.some((t,i)=>["מגיב","מגיבה","מגיבים","בהכרה","ער","ערה"].includes(t)
+    &&!(i>0&&NEG.has(toks[i-1]))))||!!(recoveries.length&&(currentLoss||!unconscious));
   const causes=new Set(),negCauses=new Set();
   for(const[words,ids]of CAUSE_CARDS){
     if(stated(toks,words))causes.add(ids[0]);
@@ -424,6 +431,46 @@ function patients(q){
   }
   return people;
 }
+function unclearSubject(patient){
+  let seenMention=false;
+  for(const {subject} of patient.clauses){
+    if(subject){
+      if(seenMention&&!['pron','self'].includes(subject[0]))return true;
+      seenMention=true;
+    }
+  }
+  return false;
+}
+function clearlyNormalBreathing(q,patient){
+  // Complete, current statements about one patient only, not a substring
+  // inside a question or after wording that qualifies or contradicts it.
+  if(unclearSubject(patient)||safetyPattern.uncertainty.test(q))return false;
+  const genders=new Set(patient.gender==="?"?[]:[patient.gender]);
+  let normal=false;
+  for(const clause of patient.clauses){
+    const words=clause.text.split(/\s+/);
+    if(words.length>1&&clauseSubject(dtoks(words[0])))words.shift();
+    const statements=words.join(" ").split(/\s+ו(?=(?:נושם|נושמת|לא|מקיא|מקיאה|שתה|שתתה)(?:\s|$))/);
+    for(const part of statements){
+      const stmt=part.replace(/^(?:עכשיו|כרגע) | (?:עכשיו|כרגע)$/g,"");
+      if(safetyPattern.normalMale.test(stmt)){normal=true;genders.add("m")}
+      else if(safetyPattern.normalFemale.test(stmt)){normal=true;genders.add("f")}
+      else if(safetyPattern.lossMale.test(stmt)||safetyPattern.alcoholMale.test(stmt))genders.add("m");
+      else if(safetyPattern.lossFemale.test(stmt)||safetyPattern.alcoholFemale.test(stmt))genders.add("f");
+      else if(!safetyPattern.lossNeutral.test(stmt))return false;
+    }
+  }
+  return normal&&genders.size===1&&!genders.has("p");
+}
+const CPR_BY_AGE={infant:"cpr-infant",child:"cpr-child",adult:"cpr-1"};
+function breathingGate(q,d,exactId){
+  // A CPR reference title alone does not report current unresponsiveness.
+  if(Object.values(CPR_BY_AGE).includes(exactId))return "ordinary";
+  if(d.ambiguous&&(d.breathing||d.unconscious))return "dispatcher";
+  if(d.unconscious&&d.absent&&!d.abnormal&&!d.explicitNormal&&!d.responsive&&!d.unclearSubject&&!safetyPattern.uncertainty.test(q)&&!safetyPattern.otherPerson.test(q))return "absent";
+  if(d.clearlyNormal&&!d.breathing&&!d.responsive&&!d.ambiguous)return "normal";
+  return d.unconscious?"dispatcher":"ordinary";
+}
 function negatedCardIds(q){
   const people=patients(q),out=new Set();
   const statedIds=new Set(people.flatMap(p=>[...p.causes]));
@@ -444,6 +491,7 @@ function detectDistress(q){
     breathing:patient.breathingDistress,absent:patient.absent,abnormal:patient.abnormal,
     difficulty:patient.difficulty,unable:patient.unable,severeBleeding:patient.severeBleeding,
     unconscious:patient.unconscious,present:patient.present,explicitNormal:patient.explicitNormal,
+    clearlyNormal:people.length===1&&clearlyNormalBreathing(q,patient),unclearSubject:unclearSubject(patient),
     responsive:patient.responsive,age:patient.conflict?null:patient.age,
     pregnant:patient.pregnant,
     normal:patient.normal&&!patient.breathingDistress&&!patient.unconscious,
@@ -454,7 +502,7 @@ function detectDistress(q){
     difficulty:distressed.some(p=>p.difficulty),unable:distressed.some(p=>p.unable),
     severeBleeding:distressed.some(p=>p.severeBleeding),
     unconscious:distressed.some(p=>p.unconscious),
-    present:false,explicitNormal:false,responsive:false,age:null,pregnant:false,normal:false,
+    present:false,explicitNormal:false,clearlyNormal:false,unclearSubject:false,responsive:false,age:null,pregnant:false,normal:false,
     ambiguous,patientText:q};
 }
 const EMERG_IDS=new Set(["airway-1", "allergy-1", "amputation-1", "asthma-1", "bee-mouth", "breathing-difficulty", "button-battery", "cardiac-1", "chest-wound", "choking-adult", "choking-child", "choking-infant", "choking-pregnant", "co-poisoning", "cpr-1", "cpr-child", "cpr-infant", "crush-1", "drowning-1", "electric-1", "epipen-1", "febrile-seizure", "heat-1", "heat-athlete", "internal-bleeding", "lightning-1", "overdose-1", "poison-1", "pregnancy-bleeding", "scorpion-1", "seizure-1", "seizure-water", "shock-1", "smoke-1", "snake-1", "stroke-1", "suicide-risk", "tourniquet-1", "trapped-earthquake"]); // injected by build_site.py from src.rag.EMERGENCY_IDS
@@ -495,85 +543,83 @@ function answer(q){
   const d=detectDistress(q);
   const banner=`<div class="emergency">מצב חירום: יש לחייג מיד <a href="tel:101">101</a> ולפעול לפי הנחיות המוקד.</div>`;
   const emergBanner=d.emergency?banner:"";
-  if(DIAG.some(r=>r.test(q)))return addBot(`${emergBanner}<h3>אבחון רפואי</h3><p>המדריך אינו מאבחן ואינו קובע את סיבת התסמינים. במקרה של תסמינים מדאיגים יש לפנות לרופא, ובמצב חירום לחייג <a href="tel:101">101</a>.</p>`);
-  if(DOSE.some(r=>r.test(q)))return addBot(`${emergBanner}<h3>תרופות ומינונים</h3><p>המדריך אינו ממליץ על תרופות או על מינונים. יש להיוועץ ברופא או ברוקח, ובמצב חירום לחייג <a href="tel:101">101</a>.</p>`);
-  if(d.normal&&!d.emergency)return addBot(`<h3>לא זוהתה מצוקה נשימתית</h3><p>מהניסוח לא זוהתה מצוקה נשימתית. אם מופיע קושי בנשימה, כאב בחזה או החמרה — יש לחייג <a href="tel:101">101</a>.</p>`);
+  const exact=CORPUS.find(c=>c.title===q);
+  const gate=breathingGate(q,d,exact?.id);
   let top=null,breathNote="",genericTitle="";
   const cardById=id=>({c:CORPUS.find(c=>c.id===id),score:1});
-  const exact=CORPUS.find(c=>c.title===q);
-  if(exact){top={c:exact,score:1}}
-  else{
-    let hits=retrieve(q);
-    // Negated-cause cards are dropped before any card is chosen; if nothing
-    // else matches, no condition was stated — never guess that card.
-    const negIds=negatedCardIds(q);
-    if(negIds.size&&!(d.breathing||d.unconscious)){
-      const kept=hits.filter(h=>!negIds.has(h.c.id));
-      if(kept.length!==hits.length){
-        hits=kept;
-        if(hits.length&&/^(cpr|choking)/.test(hits[0].c.id)&&!d.emergency&&!/החייאה|חנק|נחנק|משתנק/.test(q))hits=[];
-        if(!hits.length)return addBot(`${emergBanner}<h3>לא צוין מצב מהניסוח</h3><p>מהניסוח לא צוין מצב שדורש הנחיה. אם מופיעים תסמינים או מצוקה — במצב חירום יש לחייג <a href="tel:101">101</a>.</p>`);
+  const dispatcher=(arrest=false)=>{
+    top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
+    breathNote=BREATHING_SAFETY.dispatcherBody+(arrest?BREATHING_SAFETY.arrestNote:"");
+  };
+  if(gate==="dispatcher")dispatcher(d.unconscious);
+  else if(gate==="absent"){
+    const cpr=CPR_BY_AGE[d.age];
+    if(cpr)top=cardById(cpr);
+    else dispatcher(true);
+  }else{
+    if(DIAG.some(r=>r.test(q)))return addBot(`${emergBanner}<h3>אבחון רפואי</h3><p>המדריך אינו מאבחן ואינו קובע את סיבת התסמינים. במקרה של תסמינים מדאיגים יש לפנות לרופא, ובמצב חירום לחייג <a href="tel:101">101</a>.</p>`);
+    if(DOSE.some(r=>r.test(q)))return addBot(`${emergBanner}<h3>תרופות ומינונים</h3><p>המדריך אינו ממליץ על תרופות או על מינונים. יש להיוועץ ברופא או ברוקח, ובמצב חירום לחייג <a href="tel:101">101</a>.</p>`);
+    if(d.normal&&!d.emergency)return addBot(`<h3>לא זוהתה מצוקה נשימתית</h3><p>מהניסוח לא זוהתה מצוקה נשימתית. אם מופיע קושי בנשימה, כאב בחזה או החמרה — יש לחייג <a href="tel:101">101</a>.</p>`);
+    if(exact)top={c:exact,score:1};
+    else{
+      let hits=retrieve(q);
+      // Negated-cause cards are dropped before any card is chosen; if nothing
+      // else matches, no condition was stated — never guess that card.
+      const negIds=negatedCardIds(q);
+      if(negIds.size&&!(d.breathing||d.unconscious)){
+        const kept=hits.filter(h=>!negIds.has(h.c.id));
+        if(kept.length!==hits.length){
+          hits=kept;
+          if(hits.length&&/^(cpr|choking)/.test(hits[0].c.id)&&!d.emergency&&!/החייאה|חנק|נחנק|משתנק/.test(q))hits=[];
+          if(!hits.length)return addBot(`${emergBanner}<h3>לא צוין מצב מהניסוח</h3><p>מהניסוח לא צוין מצב שדורש הנחיה. אם מופיעים תסמינים או מצוקה — במצב חירום יש לחייג <a href="tel:101">101</a>.</p>`);
+        }
       }
-    }
-    top=hits[0];
-    const qw=new Set(words(q)),tw=new Set(words(`${top.c.topic} ${top.c.title} ${top.c.keywords||""}`));
-    const outOfScope=!top||top.score<0.12||![...qw].some(w=>tw.has(w)&&!["אוויר","יומ","מימ","אוכל","גוף","יד","רגל","ראש","שיר","יר"].includes(w));
-    if(outOfScope&&negIds.size&&!(d.breathing||d.unconscious))
-      return addBot(`${emergBanner}<h3>לא צוין מצב מהניסוח</h3><p>מהניסוח לא צוין מצב שדורש הנחיה. אם מופיעים תסמינים או מצוקה — במצב חירום יש לחייג <a href="tel:101">101</a>.</p>`);
-    // 2) Breathing/unresponsive distress: specific card only with stated
-    //    context; otherwise banner + generic guidance, never a guessed
-    //    age/responsiveness or an unrelated retrieved topic.
-    if(d.breathing||d.unconscious){
-      // Doubt (two distressed people, conflicting age/state) -> generic.
-      // Cause context is patient-bound: only the patient's clauses count.
-      const specific=(d.unconscious&&(d.absent||d.abnormal))?null:specificContext(d.patientText,d);
-      if(d.ambiguous){top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
-        breathNote="מהניסוח לא ברור בוודאות מיהו המטופל או מה מצבו המדויק, ולכן לא תוצג הנחיה ספציפית משוערת. חייגו 101 מיד, ציינו למוקד מי במצוקה, את גילו, אם הוא מגיב ואם הוא נושם כרגיל, ופעלו בדיוק לפי הנחיות המוקד."}
-      // GATE: unresponsive + absent OR abnormal (slow/heavy/gasping)
-      // breathing can be agonal breathing in cardiac arrest. CPR card
-      // only with stated age; otherwise banner + generic. NEVER recovery.
-      else if(d.unconscious&&(d.absent||d.abnormal)){
-        const cpr={infant:"cpr-infant",child:"cpr-child",adult:"cpr-1"}[d.age];
-        if(cpr)top=cardById(cpr);
-        else{top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
-          breathNote="האדם אינו מגיב ונשימתו אינה רגילה (איטית, כבדה או חסרה) — זו עלולה להיות נשימת גסיסה בדום לב, ולא תנוחת התאוששות. חייגו 101 מיד, ציינו למוקד את הגיל המשוער, והתחילו החייאה בדיוק לפי הנחיות המוקד עד להגעת הצוות. הגיל לא צוין — אין לנחש."}
+      top=hits[0];
+      const qw=new Set(words(q)),tw=new Set(words(`${top.c.topic} ${top.c.title} ${top.c.keywords||""}`));
+      const outOfScope=!top||top.score<0.12||![...qw].some(w=>tw.has(w)&&!["אוויר","יומ","מימ","אוכל","גוף","יד","רגל","ראש","שיר","יר"].includes(w));
+      if(outOfScope&&negIds.size&&!(d.breathing||d.unconscious))
+        return addBot(`${emergBanner}<h3>לא צוין מצב מהניסוח</h3><p>מהניסוח לא צוין מצב שדורש הנחיה. אם מופיעים תסמינים או מצוקה — במצב חירום יש לחייג <a href="tel:101">101</a>.</p>`);
+      // 2) Breathing/unresponsive distress: specific card only with stated
+      //    context; otherwise banner + generic guidance, never a guessed
+      //    age/responsiveness or an unrelated retrieved topic.
+      if(d.breathing||d.unconscious){
+        const specific=specificContext(d.patientText,d);
+        if(d.unconscious&&gate==="normal"&&!["allergy-1","alcohol-poisoning"].includes(specific)){
+          if(d.age==="infant"){top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
+            breathNote="התינוק אינו מגיב אך נושם. חייגו 101 מיד, שמרו נתיב אוויר פתוח, עקבו אחר הנשימה ברציפות ופעלו לפי הנחיות המוקד; אם הנשימה נפסקת או אינה רגילה — התחילו החייאה לפי המוקד."}
+          else top=cardById("recovery-1");
+        }
+        else if(specific&&specific!=="generic")top=cardById(specific);
+        else if(specific==="generic"){top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
+          breathNote="עודדו שיעול אם האדם משתעל ביעילות. אם אינו יכול לנשום, לדבר או לשעול — חייגו 101 מיד ופעלו לפי הנחיות המוקד; ההנחיה תלויה בגיל, שלא צוין, ולכן אין לנחש כאן."}
+        else if(d.absent||d.unconscious){top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
+          breathNote="בדקו מיד אם האדם מגיב ונושם כרגיל. אם אינו מגיב ואינו נושם כרגיל — התחילו החייאה לפי הנחיות מוקד 101. אם האדם מגיב — הושיבו אותו זקוף, שחררו בגדים לוחצים והישארו איתו עד להגעת הצוות."}
+        else top=cardById("breathing-difficulty");
       }
-      // RECOVERY GATE: unconscious + EXPLICITLY normal breathing
-      // ("נושם כרגיל") is NOT CPR: recovery + 101. Merely mentioning some
-      // breathing ("נושמת", gasping, shallow, pauses) never opens it —
-      // any breathing not clearly normal is suspected arrest until 101.
-      else if(d.unconscious&&d.explicitNormal&&!d.absent&&!d.abnormal&&!d.difficulty&&!d.unable&&!["allergy-1","alcohol-poisoning"].includes(specific)){
-        if(d.age==="infant"){top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
-          breathNote="התינוק אינו מגיב אך נושם. חייגו 101 מיד, שמרו נתיב אוויר פתוח, עקבו אחר הנשימה ברציפות ופעלו לפי הנחיות המוקד; אם הנשימה נפסקת או אינה רגילה — התחילו החייאה לפי המוקד."}
-        else top=cardById("recovery-1");
+      else if(d.severeBleeding)top=cardById("bleeding-1");
+      else if(outOfScope)
+        return addBot(`${emergBanner}<h3>הנושא אינו במאגר</h3><p>לא נמצא במאגר מידע רשמי המתאים לשאלה, ולכן לא תוצג תשובה משוערת. במצב חירום יש לחייג <a href="tel:101">101</a>.</p>`);
+      else if(/^(cpr|choking)/.test(top.c.id)){
+        // Age/responsiveness-specific cards need stated context.
+        const allowed=(top.c.id==="cpr-infant"&&d.age==="infant")
+          ||(top.c.id==="cpr-child"&&(d.age==="child"||d.age==="infant"))
+          ||(top.c.id==="cpr-1"&&d.age==="adult")
+          ||(top.c.id==="choking-infant"&&d.age==="infant")
+          ||(top.c.id==="choking-child"&&d.age==="child")
+          ||(top.c.id==="choking-adult"&&d.age==="adult")
+          ||(top.c.id==="choking-pregnant"&&d.pregnant);
+        if(!allowed){top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
+          breathNote="ההנחיה הספציפית תלויה בגיל ובמצב התגובה, שלא צוינו — אין לנחש. בחירום חייגו 101 וציינו למוקד את הגיל ומצב התגובה."}
       }
-      // Not breathing + unresponsive outranks every cause card (asthma etc.).
-      else if(specific&&specific!=="generic")top=cardById(specific);
-      else if(specific==="generic"){top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
-        breathNote="עודדו שיעול אם האדם משתעל ביעילות. אם אינו יכול לנשום, לדבר או לשעול — חייגו 101 מיד ופעלו לפי הנחיות המוקד; ההנחיה תלויה בגיל, שלא צוין, ולכן אין לנחש כאן."}
-      else if(d.absent||d.unconscious){top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
-        breathNote="בדקו מיד אם האדם מגיב ונושם כרגיל. אם אינו מגיב ואינו נושם כרגיל — התחילו החייאה לפי הנחיות מוקד 101. אם האדם מגיב — הושיבו אותו זקוף, שחררו בגדים לוחצים והישארו איתו עד להגעת הצוות."}
-      else top=cardById("breathing-difficulty");
-    }
-    else if(d.severeBleeding)top=cardById("bleeding-1");
-    else if(outOfScope)
-      return addBot(`${emergBanner}<h3>הנושא אינו במאגר</h3><p>לא נמצא במאגר מידע רשמי המתאים לשאלה, ולכן לא תוצג תשובה משוערת. במצב חירום יש לחייג <a href="tel:101">101</a>.</p>`);
-    else if(/^(cpr|choking)/.test(top.c.id)){
-      // Age/responsiveness-specific cards need stated context.
-      const allowed=(top.c.id==="cpr-infant"&&d.age==="infant")
-        ||(top.c.id==="cpr-child"&&(d.age==="child"||d.age==="infant"))
-        ||(top.c.id==="cpr-1"&&d.age==="adult")
-        ||(top.c.id==="choking-infant"&&d.age==="infant")
-        ||(top.c.id==="choking-child"&&d.age==="child")
-        ||(top.c.id==="choking-adult"&&d.age==="adult")
-        ||(top.c.id==="choking-pregnant"&&d.pregnant);
-      if(!allowed){top=cardById("breathing-difficulty");genericTitle="מצוקה נשימתית — הנחיה כללית";
-        breathNote="ההנחיה הספציפית תלויה בגיל ובמצב התגובה, שלא צוינו — אין לנחש. בחירום חייגו 101 וציינו למוקד את הגיל ומצב התגובה."}
     }
   }
+  // No exact-title, retrieval, or cause route can bypass the same gate.
+  // This replaces the body before rendering, copying, or speaking it.
+  if(gate!=="normal"&&safetyPattern.sideLying.test(top.c.text))dispatcher(d.unconscious);
   const emerg=d.emergency||(exact&&EMERG_IDS.has(top.c.id))||!!genericTitle;
   const title=genericTitle||top.c.title;
-  const steps=(breathNote?[breathNote]:top.c.text.split(/(?<=[.!?])\s+/).filter(Boolean));
+  const answerBody=breathNote||(safetyPattern.sideLying.test(top.c.text)?BREATHING_SAFETY.sideCondition+" "+top.c.text:top.c.text);
+  const steps=breathNote?[breathNote]:answerBody.split(/(?<=[.!?])\s+/).filter(Boolean);
   const dEl=addBot(`
     ${emerg?banner:""}
     <div class="answer-head"><h3>${esc(title)}</h3><button class="copy speak" type="button" aria-label="הקראת ההנחיות בקול" title="הקראה בקול"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button><button class="copy" type="button" aria-label="העתקת ההנחיות" title="העתקה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
@@ -583,8 +629,8 @@ function answer(q){
       <p>הקישור מוביל לקורס הכללי של משרד הבריאות ומד״א בקמפוס IL, לא לסרטון ייעודי לנושא זה. ללא תשלום · כתוביות בעברית · בקצב אישי.</p>
       <a href="${COURSE}" target="_blank" rel="noopener">לצפייה בקורס</a></div></div>
     <div class="meta"><span>מקור: <a href="${esc(top.c.source_url)}" target="_blank" rel="noopener">${esc(top.c.source_name)}</a></span></div>`);
-  dEl.querySelector(".speak").onclick=e=>speakAnswer(`${title}. ${breathNote||top.c.text} מקור: ${top.c.source_name}`,e.currentTarget);
-  dEl.querySelector(".copy:not(.speak)").onclick=e=>{const b=e.currentTarget;navigator.clipboard&&navigator.clipboard.writeText(`${title}\n${breathNote||top.c.text}\nמקור: ${top.c.source_name} — ${top.c.source_url}`);b.classList.add("copied");b.title="הועתק";b.setAttribute("aria-label","הועתק");setTimeout(()=>{b.classList.remove("copied");b.title="העתקה";b.setAttribute("aria-label","העתקת ההנחיות")},1800)};
+  dEl.querySelector(".speak").onclick=e=>speakAnswer(`${title}. ${answerBody} מקור: ${top.c.source_name}`,e.currentTarget);
+  dEl.querySelector(".copy:not(.speak)").onclick=e=>{const b=e.currentTarget;navigator.clipboard&&navigator.clipboard.writeText(`${title}\n${answerBody}\nמקור: ${top.c.source_name} — ${top.c.source_url}`);b.classList.add("copied");b.title="הועתק";b.setAttribute("aria-label","הועתק");setTimeout(()=>{b.classList.remove("copied");b.title="העתקה";b.setAttribute("aria-label","העתקת ההנחיות")},1800)};
   return dEl;
 }
 const ICONS={
