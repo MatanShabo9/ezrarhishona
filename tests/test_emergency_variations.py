@@ -100,12 +100,12 @@ CASES = [
     ("אני בן 70 ולא מצליח לנשום", True, "breathing-difficulty", "החייאה"),
     # --- consciousness x breathing: unconscious+breathing is NOT CPR ---
     ("ילד לא מגיב והוא נושם כרגיל", True, "recovery-1", "החייאה"),
-    ("היא חסרת הכרה ונושמת", True, "recovery-1", "החייאה"),
+    ("היא חסרת הכרה ונושמת", True, "breathing-difficulty", "תנוחת"),
     ("היא חסרת הכרה אבל נושמת כרגיל", True, "recovery-1", "החייאה"),
-    ("הוא לא מגיב אבל נושם", True, "recovery-1", "החייאה"),
-    ("ילדה לא מגיבה ונושמת", True, "recovery-1", "החייאה"),
-    ("הוא נושם אבל לא מתעורר", True, "recovery-1", "החייאה"),
-    ("אדם מעולף שוכב על הגב ומקיא", True, "recovery-1", "החייאה"),
+    ("הוא לא מגיב אבל נושם", True, "breathing-difficulty", "תנוחת"),
+    ("ילדה לא מגיבה ונושמת", True, "breathing-difficulty", "תנוחת"),
+    ("הוא נושם אבל לא מתעורר", True, "breathing-difficulty", "תנוחת"),
+    ("אדם מעולף שוכב על הגב ומקיא", True, "breathing-difficulty", "תנוחת"),
     ("היא חסרת הכרה", True, "breathing-difficulty", "החייאה ב"),
     ("תינוק לא מגיב אבל נושם כרגיל", True, "breathing-difficulty", "החייאה"),
     # --- compound number words: unit AND value, tens+ones ---
@@ -126,7 +126,7 @@ CASES = [
     ("הילד שלי עם אסתמה אבל היא לא מצליחה לנשום", True, "breathing-difficulty", "אסתמה"),
     ("אין לי אלרגיה אבל הילד נחנק", True, "choking-child", "אלרגית"),
     ("הילד נחנק והאישה לא נושמת ולא מגיבה", True, "breathing-difficulty", "החייאה ב"),
-    ("אני בן 8 והיא חסרת הכרה ונושמת", True, "recovery-1", "החייאה"),
+    ("אני בן 8 והיא חסרת הכרה ונושמת", True, "breathing-difficulty", "תנוחת"),
     ("היא נושמת כרגיל אבל הילד לא מגיב ולא נושם", True, "cpr-child", None),
     # --- negated cause, more forms ---
     ("אין לו אלרגיה אבל הוא לא מצליח לנשום", True, "breathing-difficulty", "אלרגית"),
@@ -141,7 +141,7 @@ CASES = [
     ("ילד לא מגיב ונושם לאט", True, "cpr-child", "תנוחת"),
     ("תינוק לא מגיב ונושם בקושי", True, "cpr-infant", "תנוחת"),
     ("אובדן הכרה והוא נושם כרגיל", True, "recovery-1", "החייאה"),
-    ("איבוד הכרה והיא נושמת", True, "recovery-1", "החייאה"),
+    ("איבוד הכרה והיא נושמת", True, "breathing-difficulty", "תנוחת"),
     ("אין לי שום סימן של חרדה אבל קשה לי לנשום", True, "breathing-difficulty", "חרדה"),
     ("אין לי שום סימן של אלרגיה אבל אני לא מצליח לנשום", True, "breathing-difficulty", "אלרגית"),
     ("מדמם ממש חזק והוא לא עוצר", True, "bleeding-1", None),
@@ -152,6 +152,22 @@ CASES = [
     ("אין קוצר נשימה אבל קשה לי לנשום", True, "breathing-difficulty", None),
     ("אני לא מצליח לנשום ולילד יש אסתמה", True, "breathing-difficulty", "אסתמה"),
     ("אישה נושמת כרגיל וילד בן 6 נחנק", True, "choking-child", None),
+    # --- round 9: recovery only on EXPLICITLY normal breathing ---
+    ("היא לא מגיבה ונושמת בנשימות חטופות", True, "breathing-difficulty", "תנוחת"),
+    ("גבר לא מגיב ונושם פעם בכמה שניות", True, "cpr-1", "תנוחת"),
+    ("הוא לא מגיב ונושם עם הפסקות ארוכות", True, "breathing-difficulty", "תנוחת"),
+    ("היא לא מגיבה ונושמת בנשימות רדודות", True, "breathing-difficulty", "תנוחת"),
+    ("ילד לא מגיב ונושם בנשימות רדודות", True, "cpr-child", "תנוחת"),
+    ("היא לא מגיבה ונושמת", True, "breathing-difficulty", "תנוחת"),
+    ("הוא איבד הכרה אבל נושם כרגיל", True, "recovery-1", "החייאה"),
+    ("היא איבדה הכרה ונושמת כרגיל", True, "recovery-1", "החייאה"),
+    ("אין לי היסטוריה של חרדה ואני מתקשה לנשום", True, "breathing-difficulty", "חרדה"),
+    ("אין לי שום היסטוריה של חרדה אבל קשה לי לנשום", True, "breathing-difficulty", "חרדה"),
+    ("דימום כבד שלא מפסיק", True, "bleeding-1", None),
+    ("היא מדממת וזה לא מפסיק", True, "bleeding-1", None),
+    ("בן חמישה וחצי חודשים לא נושם ולא מגיב", True, "cpr-infant", "החייאה בילד"),
+    ("ילדה איבדה הכרה לרגע והתעוררה, מה לעשות", False, "faint-1", None),
+    ("בת חמישה חודשים וחצי לא נושמת ולא מגיבה", True, "cpr-infant", None),
     ("אני נושם כרגיל וילדה נחנקת", True, "choking-child", None),
     # --- banner survives refusal paths; non-emergency stays clean ---
     ("מה יש לי, אני לא מצליח לנשום", True, None, None),
@@ -178,6 +194,9 @@ def check_python():
             failures.append(f"PY banner={got_banner} want {banner}: {q}")
         if card and got_card != card:
             failures.append(f"PY card={got_card} want {card}: {q}")
+        if card == "bleeding-1" and banner and "בפציעה קלה" in a["text"] \
+                and a["text"].index("בפציעה קלה") < a["text"].index("לוחצים ישירות"):
+            failures.append(f"PY bleeding order (mild wound first): {q}")
         if banner and any(c in a["text"] for c in CONDITIONAL_101):
             failures.append(f"PY conditional 101 under banner: {q}")
         if forbidden and forbidden in a["text"] and forbidden != "מצב חירום":
@@ -226,6 +245,9 @@ for(const q of cases){captured.length=0;answer(q);
             want = TITLE_OF[card]
             if title != want and not (card == "breathing-difficulty" and title == GENERIC_TITLE):
                 failures.append(f"JS title={title!r} want {want!r}: {q}")
+        if card == "bleeding-1" and banner and "בפציעה קלה" in page \
+                and page.index("בפציעה קלה") < page.index("לוחצים ישירות"):
+            failures.append(f"JS bleeding order (mild wound first): {q}")
         if banner and any(c in page for c in CONDITIONAL_101):
             failures.append(f"JS conditional 101 under banner: {q}")
         if forbidden and forbidden not in ("מצב חירום",) and forbidden in title:

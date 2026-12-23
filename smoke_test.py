@@ -15,7 +15,7 @@ checks = {
     "site topic count == corpus": len(site) == len(corpus),
     "site ids == corpus ids": [c["id"] for c in site] == [c["id"] for c in corpus],
     "count text matches": f"{len(corpus)} נושאים" in html,
-    "metric 0.978 not 0.996": "0.978" in html and "0.996" not in html,
+    "metric 0.969 not 0.996": "0.969" in html and "0.996" not in html,
     "patient-bound distress detector": "detectDistress" in html and "patients" in html and "patientText" in html,
     "recovery not CPR when breathing": "recovery-1" in html and "חסרת הכרה" not in html.split("recovery-1")[0][-200:],
     "emergency banner all paths": "emergBanner" in html,
@@ -33,6 +33,8 @@ checks = {
     "absent breathing check-first": "בדקו מיד אם האדם מגיב" in html,
     "agonal gate not recovery": "abnormal" in html and "נשימת גסיסה" in html,
     "severe bleeding banner": "severeBleeding" in html,
+    "recovery gate explicit normal only": "explicitNormal" in html and "RECOVERY GATE" in html,
+    "320px header wrap": "@media(max-width:480px)" in html and "flex-wrap:wrap" in html,
 }
 for name, ok in checks.items():
     print(("PASS " if ok else "FAIL ") + name)

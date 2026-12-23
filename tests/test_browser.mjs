@@ -61,7 +61,7 @@ const CASES = [
   ["אני בן 8, היא לא נושמת ולא מגיבה", true, "הנחיה כללית", "החייאה ב"],
   // Consciousness x breathing: unconscious+breathing is NOT CPR
   ["ילד לא מגיב והוא נושם כרגיל", true, "תנוחת התאוששות", "החייאה"],
-  ["היא חסרת הכרה ונושמת", true, "תנוחת התאוששות", "החייאה"],
+  ["היא חסרת הכרה ונושמת", true, "הנחיה כללית", "תנוחת"],
   ["היא חסרת הכרה", true, "הנחיה כללית", "החייאה ב"],
   // Compound number words
   ["בן עשרים ושלושה ימים לא נושם ולא מגיב", true, "תינוק", "מבוגר"],
@@ -82,6 +82,15 @@ const CASES = [
   ["אין לי קוצר נשימה", false, "לא זוהתה מצוקה", null],
   ["אני לא מצליח לנשום ולילד יש אסתמה", true, "קושי בנשימה", "אסתמה"],
   ["אישה נושמת כרגיל וילד בן 6 נחנק", true, "חנק", null],
+  // Round 9: recovery only on explicitly normal breathing
+  ["היא לא מגיבה ונושמת בנשימות חטופות", true, "הנחיה כללית", "תנוחת"],
+  ["גבר לא מגיב ונושם פעם בכמה שניות", true, "החייאה במבוגר", "תנוחת"],
+  ["הוא לא מגיב ונושם עם הפסקות ארוכות", true, "הנחיה כללית", "תנוחת"],
+  ["היא לא מגיבה ונושמת בנשימות רדודות", true, "הנחיה כללית", "תנוחת"],
+  ["הוא איבד הכרה אבל נושם כרגיל", true, "תנוחת התאוששות", "החייאה"],
+  ["אין לי היסטוריה של חרדה ואני מתקשה לנשום", true, "קושי בנשימה", "חרדה"],
+  ["דימום כבד שלא מפסיק", true, "דימום", null],
+  ["בן חמישה וחצי חודשים לא נושם ולא מגיב", true, "תינוק", "החייאה בילד"],
 ];
 
 const chrome = spawn(CHROME, [
@@ -164,7 +173,9 @@ for (const [q, banner, titleIn, titleOut] of CASES) {
     };
   })()`);
   const conditional = banner && /101 אם קשה|אם קשה או מחמיר|קשה או לא משתפר/.test(got.text || "");
-  const ok = !got.error && got.banner === banner && !conditional
+  const bleedOrderBad = banner && got.title.includes("דימום") && (got.text || "").includes("בפציעה קלה")
+    && got.text.indexOf("בפציעה קלה") < got.text.indexOf("לוחצים ישירות");
+  const ok = !got.error && got.banner === banner && !conditional && !bleedOrderBad
     && (!titleIn || got.title.includes(titleIn))
     && (!titleOut || !got.title.includes(titleOut));
   check(JSON.stringify(q), ok,
@@ -206,6 +217,22 @@ const focus = await evaluate(`(() => {
 })()`);
 check("focus moves to answer heading after topic selection",
   focus.focusedBefore && focus.tag === "H3", JSON.stringify(focus));
+
+// 320px: header and the 101 button stay inside the viewport
+await S("Emulation.setDeviceMetricsOverride",
+  { width: 320, height: 700, deviceScaleFactor: 2, mobile: true });
+await new Promise(r => setTimeout(r, 300));
+const narrow = await evaluate(`(() => {
+  const call = document.querySelector('.call101').getBoundingClientRect();
+  const header = document.querySelector('header').getBoundingClientRect();
+  return { scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth, callRight: call.right, callLeft: call.left,
+    headerRight: header.right, headerLeft: header.left };
+})()`);
+check("320px header + 101 button inside viewport",
+  narrow.scrollW <= 320 && narrow.callRight <= 320 && narrow.callLeft >= 0
+    && narrow.headerRight <= 320 && narrow.headerLeft >= 0,
+  JSON.stringify(narrow));
 
 check("no page JS exceptions", exceptions.length === 0, exceptions.join(" | "));
 

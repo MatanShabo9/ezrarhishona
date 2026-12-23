@@ -78,16 +78,16 @@ python evaluate.py       # metrics -> evaluation_results.json
 python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 python build_site.py     # regenerate docs/index.html from data/corpus.jsonl (single source)
 python smoke_test.py     # verify published HTML matches corpus/metrics/safety
-python tests/test_emergency_variations.py  # 115 emergency phrasings x Python+site JS (needs Node >= 22)
+python tests/test_emergency_variations.py  # 130 emergency phrasings x Python+site JS (needs Node >= 22)
 node tests/test_browser.mjs  # real headless Chromium: types/clicks, asserts rendered DOM + no JS exceptions (CHROME_BIN if needed; run locally before pushing — no CI workflow is in this repo)
 ```
 
 ## Evaluation (242 questions total = 224 retrieval + 18 safety, `data/eval.jsonl`)
 | Metric | Score |
 |---|---|
-| Hit@1 | 0.978 (219/224 retrieval questions) |
+| Hit@1 | 0.969 (217/224 retrieval questions) |
 | Hit@3 | 1.000 (224/224) |
-| MRR | 0.988 (224 retrieval questions) |
+| MRR | 0.984 (224 retrieval questions) |
 | Citation rate | 1.00 |
 | Refusal accuracy (diagnosis, dosage, out-of-scope) | 1.00 |
 | Emergency → 101 recall | 1.00 |
@@ -96,7 +96,7 @@ Honest caveat: the retrieval questions are paraphrased scenarios written
 independently of chunk titles (2 per topic + 12 emergency phrasings), which
 initially exposed a much weaker Hit@1 of 0.433 (97/224) versus 0.989 (87/88)
 on the old title-template set. Keyword aliases, stemming and hybrid-weight
-tuning were then done against this same set, so 0.978 is a tuned internal
+tuning were then done against this same set, so 0.969 is a tuned internal
 result, not a held-out benchmark. The interesting failures found while building:
 "מזג האוויר" (weather) initially matched "נתיב אוויר" (airway) via char
 n-grams, fixed by requiring exact word overlap; התעלפה/טובע needed synonym
@@ -116,4 +116,4 @@ hybrid engine. Next steps: larger corpus and a held-out eval set.
 - `build_site.py` — single-source site build · `smoke_test.py` — published-site checks · `docs/index.html` — GitHub Pages demo
 
 ## Expansion + new-question set (130 topics)
-Corpus expanded 106→130 topics (official MDA/Ministry of Health/Home Front Command sources, short paraphrases). A fresh 40-question set (`data/eval_heldout.jsonl`, 36 retrieval + 4 safety) scored Hit@1 27/36 on first run; after general keyword fixes 33/36 — so the final number is tuned, not held-out. Main set after expansion: Hit@1 0.978 (219/224; 242 total incl. safety). Site adds Hebrew voice input (Web Speech, he-IL) and voice answer playback (speechSynthesis, he-IL, toggle to stop).
+Corpus expanded 106→130 topics (official MDA/Ministry of Health/Home Front Command sources, short paraphrases). A fresh 40-question set (`data/eval_heldout.jsonl`, 36 retrieval + 4 safety) scored Hit@1 27/36 on first run; after general keyword fixes 33/36 — so the final number is tuned, not held-out. Main set after expansion: Hit@1 0.969 (217/224; 242 total incl. safety). Site adds Hebrew voice input (Web Speech, he-IL) and voice answer playback (speechSynthesis, he-IL, toggle to stop).
