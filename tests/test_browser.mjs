@@ -247,31 +247,42 @@ const videoInventory = await evaluate(`(() => {
   for(const card of topics){
     chat.replaceChildren();
     const result=answer(card.id==='recovery-1'?'הוא איבד הכרה אבל נושם כרגיל':card.title);
-    const box=result.querySelector('.topic-video');
+    if(card.id==='febrile-seizure'){
+      if(result.querySelector('[data-topic="febrile-seizure"], iframe') || !result.querySelector('.emergency')
+          || !result.querySelector('ol').innerText.includes('בדקו מיד אם האדם מגיב ונושם כרגיל'))failed.push('febrile-seizure: not safely gated');
+      result.querySelector('.confirm-breathing')?.click();
+      if(!result.querySelector('.topic-video .video-disclaimer')?.textContent.includes('מסומן לבדיקה מקצועית'))failed.push('febrile-seizure: review label missing');
+    }
+    const box=result.querySelector('.topic-video[data-topic]');
     const info=videos[card.id];
     if(!info){if(box)failed.push(card.id+': unexpected video');continue;}
-    const alert=box?.querySelector('.video-disclaimer');
+    const alert=box?.querySelector('.video-language-notice');
     const play=box?.querySelector('.video-load');
     const link=box?.querySelector('.video-external');
-    if(box?.dataset.topic!==card.id || !play || !link || box.querySelector('iframe')
+    if(box?.dataset.topic!==card.id || !play || (info.clipOnly ? !!link : !link) || box.querySelector('iframe')
         || (info.lang==='en' ? alert?.textContent!==notice || !(alert.compareDocumentPosition(play)&4) : alert!==null)){
       failed.push(card.id+': missing or misplaced match');continue;
     }
-    if(['bleeding-1','heat-1','nosebleed-1','poison-1'].includes(card.id)){
+    if(card.id==='epipen-1' && !box.querySelector('.video-disclaimer a[href="tel:101"]'))failed.push('epipen-1: local emergency action missing');
+    if(['bleeding-1','heat-1','nosebleed-1','poison-1','heat-cramps','febrile-seizure','epipen-1'].includes(card.id)){
       play.click();
       const iframe=box.querySelector('iframe');
       const src=new URL(iframe.src);
       if((info.embed ? src.href!==info.embed : src.hostname!=='www.youtube-nocookie.com' || src.pathname!=='/embed/'+info.id)
-          || (info.end && src.searchParams.get('end')!==String(info.end)) || !iframe.title || !iframe.allowFullscreen
+          || (info.end && src.searchParams.get('end')!==String(info.end))
+          || (info.start && src.searchParams.get('start')!==String(info.start)) || !iframe.title || !iframe.allowFullscreen
           || (alert && !(alert.compareDocumentPosition(iframe)&4)))failed.push(card.id+': wrong player');
     }
   }
   chat.replaceChildren();
   const guarded=answer('היא חסרת הכרה ונושמת');
   if(guarded.querySelector('.topic-video'))failed.push('unsafe recovery video escaped breathing gate');
+  chat.replaceChildren();
+  const distressed=answer('הילד לא מגיב ונושם לאט ובקושי אחרי פרכוס חום');
+  if(distressed.querySelector('[data-topic="febrile-seizure"], .confirm-breathing, iframe'))failed.push('unsafe febrile-seizure video escaped breathing gate');
   return failed;
 })()`);
-check('48 mapped cards, fixed English warning, no player before click, no unverified cards', videoInventory.length===0, JSON.stringify(videoInventory));
+check('59 mapped cards, fixed English warning, clipped heat video, and breathing-gated seizure video', videoInventory.length===0, JSON.stringify(videoInventory));
 
 // Check what the actual copy and speech buttons receive, not only the DOM.
 await submit("גבר לא מגיב, שתה המון אלכוהול ומקיא");

@@ -24,8 +24,11 @@ for topic, video in videos.items():
     assert ("id" in video) != ("watch" in video), topic
     if "id" in video:
         assert re.fullmatch(r"[A-Za-z0-9_-]{11}", video["id"]), topic
-        if "end" in video:
-            assert type(video["end"]) is int and video["end"] > 0, topic
+        for key in ("start", "end"):
+            if key in video:
+                assert type(video[key]) is int and video[key] > 0, topic
+        if video.get("clipOnly"):
+            assert video["start"] < video["end"], topic
     else:
         watch = urlsplit(video["watch"])
         assert watch.scheme == "https" and watch.netloc == "he.hadassah.org.il", topic

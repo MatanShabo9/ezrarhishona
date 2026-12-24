@@ -291,5 +291,77 @@
     "publisher": "Asthma + Lung UK",
     "source": "https://www.asthmaandlung.org.uk/living-with/inhaler-videos/spacer-single-breath",
     "id": "OhDMUeKGM-4"
+  },
+  "bee-1": {
+    "lang": "en",
+    "publisher": "American Red Cross",
+    "source": "https://www.youtube.com/watch?v=vVm8W3LRAHE",
+    "id": "vVm8W3LRAHE"
+  },
+  "heat-cramps": {
+    "lang": "en",
+    "publisher": "UC Davis Health",
+    "source": "https://health.ucdavis.edu/blog/cultivating-health/is-it-heat-exhaustion-or-heat-stroke-here-are-the-symptoms-to-watch-for/2024/07",
+    "id": "KOQJB3jlln4",
+    "start": 38,
+    "end": 105,
+    "clipOnly": true
+  },
+  "febrile-seizure": {
+    "lang": "he",
+    "publisher": "Hadassah TV",
+    "source": "https://he.hadassah.org.il/hadassah-tv/convulsions-hadassah-tv/",
+    "embed": "https://customer-ryjuybdi07kxxunu.cloudflarestream.com/f713ff7d82abfab896e433c4732d68cc/f713ff7d82abfab896e433c4732d68cc/iframe",
+    "watch": "https://he.hadassah.org.il/hadassah-tv/convulsions-hadassah-tv/",
+    "requiresNormalBreathing": true
+  },
+  "epipen-1": {
+    "lang": "en",
+    "publisher": "KK Women's and Children's Hospital",
+    "source": "https://www.kkh.com.sg/our-specialties/allergy",
+    "id": "kPa2qGFxrsc",
+    "localEmergency": true
+  },
+  "rabies-1": {
+    "lang": "en",
+    "publisher": "UC Davis Health",
+    "source": "https://health.ucdavis.edu/conditions/infectious-diseases/zoonotic-diseases",
+    "id": "ZjuSjAY7KJI"
+  },
+  "muscle-strain": {
+    "lang": "en",
+    "publisher": "North Tees and Hartlepool NHS Foundation Trust",
+    "source": "https://www.nhs.uk/conditions/sprains-and-strains/",
+    "id": "tiAX6lKCvTA"
+  },
+  "croup-1": {
+    "lang": "en",
+    "publisher": "NHS",
+    "source": "https://mft.nhs.uk/childrens-health-and-advice-hub/croup/",
+    "id": "E5vkj0JcbP4"
+  },
+  "bleach-1": {
+    "lang": "en",
+    "publisher": "Missouri Poison Center",
+    "source": "https://missouripoisoncenter.org/video/swallowed-poison-first-aid-what-to-do/",
+    "id": "CWTS1ycJ7nM"
+  },
+  "child-poisoning": {
+    "lang": "en",
+    "publisher": "Missouri Poison Center",
+    "source": "https://missouripoisoncenter.org/video/swallowed-poison-first-aid-what-to-do/",
+    "id": "CWTS1ycJ7nM"
+  },
+  "water-safety": {
+    "lang": "en",
+    "publisher": "Royal Life Saving Society UK - RLSS UK",
+    "source": "https://www.rlss.org.uk/videos-to-share",
+    "id": "zwzB7So7jSM"
+  },
+  "diabetic-foot": {
+    "lang": "en",
+    "publisher": "NHS England",
+    "source": "https://www.nhs.uk/nhs-services/refer-yourself-for-nhs-podiatry/",
+    "id": "sGnjxc18BC4"
   }
 }
