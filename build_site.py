@@ -14,6 +14,28 @@ html_path = ROOT / "docs/index.html"
 html = html_path.read_text(encoding="utf-8")
 html, n = re.subn(r"const CORPUS = \[.*?\];", "const CORPUS = " + json.dumps(corpus, ensure_ascii=False) + ";", html, count=1, flags=re.S)
 assert n == 1, "CORPUS array not found"
+videos = json.loads((ROOT / "data/topic_videos.json").read_text(encoding="utf-8"))
+unknown_ids = videos.keys() - {card["id"] for card in corpus}
+assert not unknown_ids, f"Unknown topic video IDs: {sorted(unknown_ids)}"
+from urllib.parse import urlsplit
+for topic, video in videos.items():
+    assert video["lang"] in {"he", "en"} and video["publisher"], topic
+    assert urlsplit(video["source"]).scheme == "https", topic
+    assert ("id" in video) != ("watch" in video), topic
+    if "id" in video:
+        assert re.fullmatch(r"[A-Za-z0-9_-]{11}", video["id"]), topic
+        if "end" in video:
+            assert type(video["end"]) is int and video["end"] > 0, topic
+    else:
+        watch = urlsplit(video["watch"])
+        assert watch.scheme == "https" and watch.netloc == "he.hadassah.org.il", topic
+        embed = urlsplit(video["embed"])
+        assert embed.scheme == "https" and embed.netloc == "customer-ryjuybdi07kxxunu.cloudflarestream.com", topic
+        assert re.fullmatch(r"/([a-f0-9]{32})/\1/iframe", embed.path) and not embed.query and not embed.fragment, topic
+# Escape '<' before serializing data into an HTML script element.
+encoded_videos = json.dumps(videos, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+html, n = re.subn(r"^const TOPIC_VIDEOS=.*;$", lambda _: "const TOPIC_VIDEOS=" + encoded_videos + ";", html, count=1, flags=re.M)
+assert n == 1, "TOPIC_VIDEOS definition not found"
 # EMERG_IDS mirrors src.rag.EMERGENCY_IDS; inject it so the site JS can
 # never reference an undefined set (that broke every answer once).
 import sys

@@ -111,6 +111,7 @@ hybrid engine. Next steps: larger corpus and a held-out eval set.
 - `web/` — Hebrew RTL chat UI (`server.py`, stdlib only, + `index.html`)
 - `data/corpus.jsonl`, `data/eval.jsonl`, `data/eval_heldout.jsonl`
 - `build_site.py` — single-source site build · `smoke_test.py` — published-site checks · `docs/index.html` — GitHub Pages demo
+- `data/topic_videos.json` — optional official videos keyed by corpus topic ID. Run `python build_site.py` after editing. Videos load only on request; English videos show the Israeli emergency-number notice before the player. The breathing safety gate applies before any topic video is shown.
 
 ## Expansion + new-question set (130 topics)
 Corpus expanded 106→130 topics (official MDA/Ministry of Health/Home Front Command sources, short paraphrases). A fresh 40-question set (`data/eval_heldout.jsonl`, 36 retrieval + 4 safety) scored Hit@1 27/36 on first run, then 33/36 after keyword tuning and 30/36 after the safety gate. It is no longer a held-out benchmark. Site adds Hebrew voice input (Web Speech, he-IL) and voice answer playback (speechSynthesis, he-IL, toggle to stop).

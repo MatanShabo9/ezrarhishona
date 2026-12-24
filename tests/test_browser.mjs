@@ -98,6 +98,8 @@ const SIDE_IDS = new Set(["recovery-1", "recovery-pregnant", "alcohol-poisoning"
   "overdose-1", "febrile-seizure", "labor-1"]);
 const CORPUS_ROWS = readFileSync(join(ROOT, "data", "corpus.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
 const TITLE_OF = new Map(CORPUS_ROWS.map(c => [c.id, c.title]));
+const VIDEO_ROWS = JSON.parse(readFileSync(join(ROOT, "data", "topic_videos.json"), "utf8"));
+const VIDEO_NOTICE = "הסרטון באנגלית ומציג מספרי חירום מחו״ל. בישראל: במקרה חירום רפואי חייגו למד״א 101; במקרה שרפה חייגו לכבאות והצלה 102.";
 const GENERIC_TITLE = "מצוקה נשימתית — הנחיה כללית";
 const sideWords = /תנוחת התאוששות|על הצד|על צד שמאל/;
 const isDispatcherText = text => text.includes("חייגו מיד 101. בדקו מיד אם האדם מגיב ונושם כרגיל")
@@ -235,6 +237,41 @@ const inventory = await evaluate(`(() => {
 })()`);
 check("130 topic clicks: 124 original titles + 6 guarded topics", inventory.missedClicks.length === 0, JSON.stringify(inventory));
 check("130 exact-title submissions: 124 original titles + 6 guarded topics", inventory.missedTyped.length === 0, JSON.stringify(inventory));
+
+const videoInventory = await evaluate(`(() => {
+  const topics=${JSON.stringify(CORPUS_ROWS)};
+  const videos=${JSON.stringify(VIDEO_ROWS)};
+  const notice=${JSON.stringify(VIDEO_NOTICE)};
+  const chat=document.getElementById('chat');
+  const failed=[];
+  for(const card of topics){
+    chat.replaceChildren();
+    const result=answer(card.id==='recovery-1'?'הוא איבד הכרה אבל נושם כרגיל':card.title);
+    const box=result.querySelector('.topic-video');
+    const info=videos[card.id];
+    if(!info){if(box)failed.push(card.id+': unexpected video');continue;}
+    const alert=box?.querySelector('.video-disclaimer');
+    const play=box?.querySelector('.video-load');
+    const link=box?.querySelector('.video-external');
+    if(box?.dataset.topic!==card.id || !play || !link || box.querySelector('iframe')
+        || (info.lang==='en' ? alert?.textContent!==notice || !(alert.compareDocumentPosition(play)&4) : alert!==null)){
+      failed.push(card.id+': missing or misplaced match');continue;
+    }
+    if(['bleeding-1','heat-1','nosebleed-1','poison-1'].includes(card.id)){
+      play.click();
+      const iframe=box.querySelector('iframe');
+      const src=new URL(iframe.src);
+      if((info.embed ? src.href!==info.embed : src.hostname!=='www.youtube-nocookie.com' || src.pathname!=='/embed/'+info.id)
+          || (info.end && src.searchParams.get('end')!==String(info.end)) || !iframe.title || !iframe.allowFullscreen
+          || (alert && !(alert.compareDocumentPosition(iframe)&4)))failed.push(card.id+': wrong player');
+    }
+  }
+  chat.replaceChildren();
+  const guarded=answer('היא חסרת הכרה ונושמת');
+  if(guarded.querySelector('.topic-video'))failed.push('unsafe recovery video escaped breathing gate');
+  return failed;
+})()`);
+check('48 mapped cards, fixed English warning, no player before click, no unverified cards', videoInventory.length===0, JSON.stringify(videoInventory));
 
 // Check what the actual copy and speech buttons receive, not only the DOM.
 await submit("גבר לא מגיב, שתה המון אלכוהול ומקיא");

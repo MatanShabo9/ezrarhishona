@@ -1,0 +1,295 @@
+{
+  "bleeding-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.mdais.org/101/bleeding",
+    "id": "OXEf15lAEMQ"
+  },
+  "fracture-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.mdais.org/101/movie-first-aid",
+    "id": "o9faK4YUUrE"
+  },
+  "burn-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.youtube.com/watch?v=f5GsSScwHZg&pp=0gcJCfMIAYcqIYzv",
+    "id": "f5GsSScwHZg"
+  },
+  "electric-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.mdais.org/101/electrocution",
+    "id": "auXnYHUoRYQ"
+  },
+  "cpr-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.mdais.org/101/movie-first-aid",
+    "id": "UhliDp32nYY"
+  },
+  "faint-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.mdais.org/101/syncope",
+    "id": "pHoQXIIo6pw"
+  },
+  "cardiac-1": {
+    "lang": "he",
+    "publisher": "הדסה",
+    "source": "https://he.hadassah.org.il/hadassah-tv/suspicious-signs-of-a-heart-attack/",
+    "watch": "https://he.hadassah.org.il/hadassah-tv/suspicious-signs-of-a-heart-attack/",
+    "embed": "https://customer-ryjuybdi07kxxunu.cloudflarestream.com/6464a68a8c4e8364e52da56530cea9b1/6464a68a8c4e8364e52da56530cea9b1/iframe"
+  },
+  "anxiety-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.mdais.org/101/movie-first-aid",
+    "id": "HFpy0KyDtdE"
+  },
+  "drowning-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.mdais.org/101/drowning",
+    "id": "QEC4Dxk7lAk"
+  },
+  "call-101": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.youtube.com/watch?v=9MtW6Al9dYQ",
+    "id": "9MtW6Al9dYQ"
+  },
+  "aed-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.youtube.com/playlist?list=PL9jj4vXs6YdhF5rz52csjYMpmbGwz4X7K&hl=iw",
+    "id": "VDknDF2MbDw"
+  },
+  "stroke-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.mdais.org/101/stroke",
+    "id": "askwaHn8w9Q"
+  },
+  "snake-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.mdais.org/101/snake-bite",
+    "id": "F2bqU1o3b2E"
+  },
+  "scorpion-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.youtube.com/watch?v=Me00Bjy2Vp8",
+    "id": "Me00Bjy2Vp8"
+  },
+  "nosebleed-1": {
+    "lang": "he",
+    "publisher": "הדסה",
+    "source": "https://he.hadassah.org.il/hadassah-tv/nosebleed-master/",
+    "watch": "https://he.hadassah.org.il/hadassah-tv/nosebleed-master/",
+    "embed": "https://customer-ryjuybdi07kxxunu.cloudflarestream.com/3e98b008b36c83b58acd8e9ecaeee3e9/3e98b008b36c83b58acd8e9ecaeee3e9/iframe"
+  },
+  "dehydration-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.mdais.org/101/dehydration",
+    "id": "ePq7Xx-iuhc"
+  },
+  "tourniquet-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.youtube.com/watch?v=9MtW6Al9dYQ",
+    "id": "9MtW6Al9dYQ"
+  },
+  "swallowed-object": {
+    "lang": "he",
+    "publisher": "הדסה",
+    "source": "https://he.hadassah.org.il/hadassah-tv/objects-swallowing-hadassah-tv/",
+    "watch": "https://he.hadassah.org.il/hadassah-tv/objects-swallowing-hadassah-tv/",
+    "embed": "https://customer-ryjuybdi07kxxunu.cloudflarestream.com/d4664f5c3e04c2da1abec9dc8ecbc3e0/d4664f5c3e04c2da1abec9dc8ecbc3e0/iframe"
+  },
+  "button-battery": {
+    "lang": "he",
+    "publisher": "הדסה",
+    "source": "https://he.hadassah.org.il/hadassah-tv/objects-swallowing-hadassah-tv/",
+    "watch": "https://he.hadassah.org.il/hadassah-tv/objects-swallowing-hadassah-tv/",
+    "embed": "https://customer-ryjuybdi07kxxunu.cloudflarestream.com/d4664f5c3e04c2da1abec9dc8ecbc3e0/d4664f5c3e04c2da1abec9dc8ecbc3e0/iframe"
+  },
+  "earthquake-1": {
+    "lang": "he",
+    "publisher": "מד״א",
+    "source": "https://www.mdais.org/101/hanhayotr",
+    "id": "NfKuop3mVPg"
+  },
+  "flood-safety": {
+    "lang": "he",
+    "publisher": "כבאות והצלה לישראל",
+    "source": "https://www.youtube.com/watch?v=s2F1-WC2rHY",
+    "id": "s2F1-WC2rHY"
+  },
+  "shelter-rocket": {
+    "lang": "he",
+    "publisher": "פיקוד העורף",
+    "source": "https://www.youtube.com/watch?v=9BMH_58WOEI",
+    "id": "9BMH_58WOEI"
+  },
+  "heat-1": {
+    "lang": "en",
+    "publisher": "NHS",
+    "source": "https://www.youtube.com/watch?v=oynSAL8v8aY",
+    "id": "oynSAL8v8aY"
+  },
+  "heat-2": {
+    "lang": "en",
+    "publisher": "NHS",
+    "source": "https://www.youtube.com/watch?v=oynSAL8v8aY",
+    "id": "oynSAL8v8aY"
+  },
+  "choking-adult": {
+    "lang": "en",
+    "publisher": "American Red Cross",
+    "source": "https://www.redcross.org/take-a-class/resources/learn-first-aid/adult-child-choking",
+    "id": "8R3RWC-xx1I"
+  },
+  "recovery-1": {
+    "lang": "en",
+    "publisher": "St John Ambulance",
+    "source": "https://www.youtube.com/watch?v=GmqXqwSV3bo",
+    "id": "GmqXqwSV3bo"
+  },
+  "seizure-1": {
+    "lang": "en",
+    "publisher": "St John Ambulance",
+    "source": "https://www.youtube.com/watch?v=Ovsw7tdneqE",
+    "id": "Ovsw7tdneqE"
+  },
+  "allergy-1": {
+    "lang": "en",
+    "publisher": "MHRAgovuk",
+    "source": "https://www.gov.uk/government/publications/adrenaline-auto-injectors-aais/adrenaline-auto-injectors-aais",
+    "id": "4vNR5N1-iBw"
+  },
+  "sprain-1": {
+    "lang": "en",
+    "publisher": "St John Ambulance",
+    "source": "https://www.youtube.com/watch?v=0jps5SZlTdo",
+    "id": "0jps5SZlTdo"
+  },
+  "head-1": {
+    "lang": "en",
+    "publisher": "St John Ambulance",
+    "source": "https://www.youtube.com/watch?v=a4cIFZx1f2E",
+    "id": "a4cIFZx1f2E"
+  },
+  "poison-1": {
+    "lang": "en",
+    "publisher": "Canadian Red Cross / Croix-Rouge canadienne",
+    "source": "https://www.youtube.com/watch?v=W-yblSLugzo",
+    "id": "W-yblSLugzo",
+    "end": 96
+  },
+  "hypothermia-1": {
+    "lang": "en",
+    "publisher": "British Red Cross",
+    "source": "https://www.youtube.com/watch?v=DewzkBh2onc",
+    "id": "DewzkBh2onc"
+  },
+  "diabetes-1": {
+    "lang": "en",
+    "publisher": "St John Ambulance",
+    "source": "https://www.youtube.com/watch?v=L06DNMRcy98",
+    "id": "L06DNMRcy98"
+  },
+  "cut-1": {
+    "lang": "en",
+    "publisher": "St John Ambulance",
+    "source": "https://www.youtube.com/watch?v=4e7evinsfm0",
+    "id": "4e7evinsfm0"
+  },
+  "shock-1": {
+    "lang": "en",
+    "publisher": "St John Ambulance",
+    "source": "https://www.youtube.com/watch?v=61urGQrmeNM",
+    "id": "61urGQrmeNM"
+  },
+  "spine-1": {
+    "lang": "en",
+    "publisher": "St John Ambulance",
+    "source": "https://www.youtube.com/watch?v=Uqy2IUhYkVA",
+    "id": "Uqy2IUhYkVA"
+  },
+  "sunburn-1": {
+    "lang": "en",
+    "publisher": "St John Ambulance",
+    "source": "https://www.youtube.com/watch?v=u0sLzfq_w9s",
+    "id": "u0sLzfq_w9s"
+  },
+  "frostbite-1": {
+    "lang": "en",
+    "publisher": "St John Ambulance",
+    "source": "https://www.youtube.com/watch?v=e3eimijVeLw",
+    "id": "e3eimijVeLw"
+  },
+  "hyperventilation": {
+    "lang": "en",
+    "publisher": "St John Ambulance",
+    "source": "https://www.youtube.com/watch?v=rXlttZOEpLo",
+    "id": "rXlttZOEpLo"
+  },
+  "fever-child": {
+    "lang": "en",
+    "publisher": "NHS",
+    "source": "https://www.youtube.com/watch?v=MIkO7oZZrtM",
+    "id": "MIkO7oZZrtM"
+  },
+  "vomiting-diarrhea": {
+    "lang": "en",
+    "publisher": "NHS",
+    "source": "https://www.youtube.com/watch?v=bezTUWC_ug0",
+    "id": "bezTUWC_ug0"
+  },
+  "tick-1": {
+    "lang": "en",
+    "publisher": "NHS",
+    "source": "https://www.youtube.com/watch?v=LTgTv3Qmn9M",
+    "id": "LTgTv3Qmn9M"
+  },
+  "concussion-1": {
+    "lang": "en",
+    "publisher": "CDCFoundationTBI",
+    "source": "https://www.cdc.gov/heads-up/communication-resources/videos.html",
+    "id": "rYWIy-Td2Q4"
+  },
+  "high-sugar": {
+    "lang": "en",
+    "publisher": "St John Ambulance",
+    "source": "https://www.youtube.com/watch?v=L06DNMRcy98",
+    "id": "L06DNMRcy98"
+  },
+  "fire-evac": {
+    "lang": "en",
+    "publisher": "U.S. Fire Administration",
+    "source": "https://www.usfa.fema.gov/prevention/home-fires/prepare-for-fire/home-fire-escape-plans/",
+    "id": "EKnUjC5xlgw"
+  },
+  "sun-prevention": {
+    "lang": "en",
+    "publisher": "NHS",
+    "source": "https://www.youtube.com/watch?v=oynSAL8v8aY",
+    "id": "oynSAL8v8aY"
+  },
+  "choking-pregnant": {
+    "lang": "en",
+    "publisher": "American Red Cross",
+    "source": "https://www.redcross.org/take-a-class/resources/learn-first-aid/adult-child-choking",
+    "id": "8R3RWC-xx1I"
+  },
+  "asthma-spacer": {
+    "lang": "en",
+    "publisher": "Asthma + Lung UK",
+    "source": "https://www.asthmaandlung.org.uk/living-with/inhaler-videos/spacer-single-breath",
+    "id": "OhDMUeKGM-4"
+  }
+}
