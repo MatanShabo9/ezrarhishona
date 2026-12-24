@@ -25,7 +25,9 @@ if (!CHROME) { console.error("No Chromium found; set CHROME_BIN"); process.exit(
 const QUERY_SAFETY_CASES = new Map(JSON.parse(readFileSync(join(ROOT,"tests","query_safety_cases.json"),"utf8")));
 // [question, expectBanner, titleIncludes | null, titleExcludes | null]
 const CASES = [
-  ...[...QUERY_SAFETY_CASES].map(([q,kind])=>[q,kind!=="no-match",kind==="urgent"?"מצב דחוף — הנחיה כללית":"אין התאמה בטוחה במאגר",null]),
+  ["תאונת דרכים גבר לא מגיב ולא נושם", true, "החייאה במבוגר", null],
+  ["בתאונת דרכים הוא לא מגיב אבל נושם כרגיל", true, "הנחיה כללית", "תנוחת"],
+  ["בתאונת דרכים הוא לא מגיב ונושם לאט", true, "הנחיה כללית", "תנוחת"],
   // Reported breakages, round by round
   ["אני לא מצליח לנשום", true, "קושי בנשימה", "החייאה"],
   ["היא לא מצליחה להכניס אוויר", true, "קושי בנשימה", null],
@@ -100,6 +102,8 @@ const SIDE_IDS = new Set(["recovery-1", "recovery-pregnant", "alcohol-poisoning"
   "overdose-1", "febrile-seizure", "labor-1"]);
 const CORPUS_ROWS = readFileSync(join(ROOT, "data", "corpus.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
 const TITLE_OF = new Map(CORPUS_ROWS.map(c => [c.id, c.title]));
+CASES.push(...[...QUERY_SAFETY_CASES].map(([q,kind])=>[q,!["no-match","emergency-first-minute"].includes(kind),
+  kind==="urgent"?"מצב דחוף — הנחיה כללית":kind==="no-match"?"אין התאמה בטוחה במאגר":TITLE_OF.get(kind),null]));
 const VIDEO_ROWS = JSON.parse(readFileSync(join(ROOT, "data", "topic_videos.json"), "utf8"));
 const VIDEO_NOTICE = "הסרטון באנגלית ומציג מספרי חירום מחו״ל. בישראל: במקרה חירום רפואי חייגו למד״א 101; במקרה שרפה חייגו לכבאות והצלה 102.";
 const GENERIC_TITLE = "מצוקה נשימתית — הנחיה כללית";
@@ -165,8 +169,8 @@ const check = (name, ok, detail = "") => {
 };
 
 // Page structure sanity in the real DOM
-check("130 topics rendered", await evaluate(
-  `document.querySelectorAll('#topics .topic').length`) === 130);
+check("135 topics rendered", await evaluate(
+  `document.querySelectorAll('#topics .topic').length`) === 135);
 check("EMERG_IDS defined in page", await evaluate(
   `typeof EMERG_IDS !== 'undefined' && EMERG_IDS.has('cpr-1')`));
 
@@ -185,7 +189,8 @@ async function submit(q) {
       title: (last.querySelector('h3') || {}).textContent || '',
       text: last.innerText,
       phone: !!last.querySelector('a[href="tel:101"]'),
-      wrongCardUi: !!last.querySelector('.video,.topic-video,.meta,iframe'),
+      hasSource: !!last.querySelector('.meta a'),
+      hasVideo: !!last.querySelector('.video,.topic-video,iframe'),
     };
   })()`);
 }
@@ -195,7 +200,9 @@ for (const [q, banner, titleIn, titleOut] of CASES.filter(row => !GATE_CASES.has
   const conditional = banner && /101 אם קשה|אם קשה או מחמיר|קשה או לא משתפר/.test(got.text || "");
   const bleedOrderBad = banner && got.title.includes("דימום") && (got.text || "").includes("בפציעה קלה")
     && got.text.indexOf("בפציעה קלה") < got.text.indexOf("לוחצים ישירות");
-  const goodFallback = !QUERY_SAFETY_CASES.has(q) || (got.phone && !got.wrongCardUi);
+  const kind=QUERY_SAFETY_CASES.get(q);
+  const fallback=kind==="urgent"||kind==="no-match";
+  const goodFallback = !kind || (got.phone && !got.hasVideo && got.hasSource!==fallback);
   const ok = !got.error && got.banner === banner && !conditional && !bleedOrderBad && goodFallback
     && (!titleIn || got.title.includes(titleIn))
     && (!titleOut || !got.title.includes(titleOut));
@@ -240,8 +247,19 @@ const inventory = await evaluate(`(() => {
   chat.replaceChildren();
   return {missedClicks,missedTyped};
 })()`);
-check("130 topic clicks: 124 original titles + 6 guarded topics", inventory.missedClicks.length === 0, JSON.stringify(inventory));
-check("130 exact-title submissions: 124 original titles + 6 guarded topics", inventory.missedTyped.length === 0, JSON.stringify(inventory));
+check("135 topic clicks: 129 titles + 6 guarded topics", inventory.missedClicks.length === 0, JSON.stringify(inventory));
+check("135 exact-title submissions: 129 titles + 6 guarded topics", inventory.missedTyped.length === 0, JSON.stringify(inventory));
+const sidebarScenarios = await evaluate(`(() => {
+  const wanted = [["זירה מסוכנת","הדקה הראשונה באירוע חירום"],["תאונת דרכים","הייתי עד לתאונת דרכים"],["תינוקת נשכחה במכונית","ילד נעול או נשכח ברכב חם"],["פריחה","חום עם פריחה חריגה או הידרדרות מהירה"],["כאב בטן","כאב ראש פתאומי וחזק או כאב בטן חזק"]];
+  const input=document.getElementById('topicSearch'),missing=[];
+  for(const [term,title] of wanted){
+    input.value=term;input.dispatchEvent(new Event('input',{bubbles:true}));
+    if(![...document.querySelectorAll('#topics .topic')].some(x=>x.dataset.q===title))missing.push(term);
+  }
+  input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));
+  return missing;
+})()`);
+check("five new cards discoverable in topic filter",sidebarScenarios.length===0,JSON.stringify(sidebarScenarios));
 
 const videoInventory = await evaluate(`(() => {
   const topics=${JSON.stringify(CORPUS_ROWS)};

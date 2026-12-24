@@ -31,7 +31,7 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   an exception. A report of having regained consciousness does not erase
   a separate report of current unresponsiveness. Clearly absent breathing
   with no conflicting signal can still select an age-specific CPR card
-  when age is known. All 130 topics remain listed; the six cards containing
+  when age is known. All 135 topics remain listed; the six cards containing
   side-lying instructions also go through the gate when opened directly. If
   the gate allows side-lying, the breathing condition stays in the answer,
   including the text it copies or reads aloud.
@@ -40,7 +40,7 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   substitute for the 101 dispatcher. The gate accepts a narrow set of
   affirmative phrases, so unfamiliar wording can get general guidance even
   when a person meant to confirm normal breathing. It can still misread
-  Hebrew outside the tested cases. The 184 variation tests exercise both
+  Hebrew outside the tested cases. The 196 variation tests exercise both
   engines; all 29 shared gate cases also run in real Chromium, along with
   existing checks and the full topic list. The browser suite is run locally
   before pushing; this repo does not have a CI workflow.
@@ -56,8 +56,10 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   listed as optional production backends in `requirements.txt`.
 
 ## Corpus & sources
-130 short paraphrased chunks in `data/corpus.jsonl` covering bleeding, burns, fractures, electrocution, CPR (adult/child), AED, choking (adult/infant), recovery position, stroke, seizure, anaphylaxis, snake/scorpion/bee, animal bites, nosebleed, sprain, head injury, poisoning, hypothermia, dehydration, eye injury, knocked-out tooth, asthma, low blood sugar, fainting, cardiac warning signs, anxiety, drowning, heat stroke/exhaustion, and calling 101, each citing its official source (56 cards cite the general MDA BLS 2016 PDF, labelled as such with check date (known limitation: no section/page pinpoint); the infant/child fever cards cite the Ministry of Health fever page, checked 23.12.2026): Home Front Command (oref.org.il), MDA (mdais.org), and the
-Ministry of Health (health.gov.il). No long copyrighted text is copied.
+135 short paraphrased chunks in `data/corpus.jsonl` covering bleeding, burns, fractures, electrocution, CPR (adult/child), AED, choking (adult/infant), recovery position, stroke, seizure, anaphylaxis, snake/scorpion/bee, animal bites, nosebleed, sprain, head injury, poisoning, hypothermia, dehydration, eye injury, knocked-out tooth, asthma, low blood sugar, fainting, cardiac warning signs, anxiety, drowning, heat stroke/exhaustion, and calling 101, each citing its official source (56 cards cite the general MDA BLS 2016 PDF, labelled as such with check date (known limitation: no section/page pinpoint); the infant/child fever cards cite the Ministry of Health fever page, checked 23.12.2026): Home Front Command (oref.org.il), MDA (mdais.org), and the
+Ministry of Health (health.gov.il), with IFRC guidance for the new emergency and symptom cards. No long copyrighted text is copied.
+
+Five scenario cards added after the 130-card coverage audit: first minute of an emergency, witnessing a road crash, child alone in a hot or locked car, fever with rash or rapid decline, and sudden severe headache or severe abdominal pain. These use explicit recognition rather than fuzzy retrieval and retain the existing 101 fallback and breathing safety gate. Sources include [IFRC 2025](https://www.ifrc.org/document/ifrc-international-first-aid-resuscitation-and-education-guidelines-2025), [MDA dispatch instructions](https://www.mdais.org/101/howto-ambulance), [MDA hot-car alert](https://www.mdais.org/news/2707201), and [Israel Ministry of Health red flags](https://me.health.gov.il/parenting/raising-children/common-childhood-diseases-and-symptoms/viral-diseases/meningitis/).
 
 ## Run
 Prerequisites: Python 3 with `requirements.txt` for the Python engine and
@@ -72,16 +74,16 @@ python evaluate.py       # metrics -> evaluation_results.json
 python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 python build_site.py     # regenerate docs/index.html from data/corpus.jsonl (single source)
 python smoke_test.py     # verify published HTML matches corpus/metrics/safety
-python tests/test_emergency_variations.py  # 184 emergency/no-match phrasings x Python+site JS (needs Node >= 22)
+python tests/test_emergency_variations.py  # 196 emergency/no-match phrasings x Python+site JS (needs Node >= 22)
 node tests/test_browser.mjs  # real headless Chromium: types/clicks, asserts rendered DOM + no JS exceptions (CHROME_BIN if needed; run locally before pushing — no CI workflow is in this repo)
 ```
 
 ## Evaluation (242 questions total = 224 retrieval + 18 safety, `data/eval.jsonl`)
 | Metric | Score |
 |---|---|
-| Hit@1 | 0.768 (172/224 retrieval questions) |
-| Hit@3 | 0.781 (175/224) |
-| MRR | 0.775 (224 retrieval questions) |
+| Hit@1 | 0.763 (171/224 retrieval questions) |
+| Hit@3 | 0.777 (174/224) |
+| MRR | 0.770 (224 retrieval questions) |
 | Citation rate | 0.826 |
 | Refusal accuracy (diagnosis, dosage, out-of-scope) | 1.00 |
 | Emergency → 101 recall | 1.00 |
@@ -92,7 +94,7 @@ initially exposed a much weaker Hit@1 of 0.433 (97/224) versus 0.989 (87/88)
 on the old title-template set. Keyword aliases, stemming and hybrid-weight
 tuning were then done against this same set, so this is a tuned internal
 result, not a held-out benchmark. Hit@1 was 207/224 before the confidence
-check and is now 172/224. The current engine returned no topic on 39 of
+check and was 172/224 just after it; with the 135-topic corpus it is 171/224. The current engine returned no topic on 39 of
 those 224 queries: the evaluator counts these as misses even when the 101
 fallback is the intended outcome. Refusal accuracy and emergency-to-101
 recall on this same internal set remained 1.00. These scores do not measure

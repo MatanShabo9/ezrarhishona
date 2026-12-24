@@ -177,7 +177,14 @@ CASES = [
 ]
 
 QUERY_SAFETY_CASES = dict(json.loads((ROOT / "tests/query_safety_cases.json").read_text(encoding="utf-8")))
-CASES += [(q, kind != "no-match", None, None) for q, kind in QUERY_SAFETY_CASES.items()]
+CASES += [(q, kind not in {"no-match", "emergency-first-minute"},
+           None if kind in {"no-match", "urgent"} else kind, None)
+          for q, kind in QUERY_SAFETY_CASES.items()]
+CASES += [
+    ("תאונת דרכים גבר לא מגיב ולא נושם", True, "cpr-1", None),
+    ("בתאונת דרכים הוא לא מגיב אבל נושם כרגיל", True, "breathing-difficulty", "תנוחת"),
+    ("בתאונת דרכים הוא לא מגיב ונושם לאט", True, "breathing-difficulty", "תנוחת"),
+]
 
 GATE_CASES = dict(json.loads((ROOT / "tests/breathing_gate_cases.json").read_text(encoding="utf-8")))
 SIDE_CARD_IDS = {"recovery-1", "recovery-pregnant", "alcohol-poisoning",
@@ -220,9 +227,12 @@ def check_python():
         got_banner = a["text"].startswith("⚠️")
         got_card = (a.get("retrieved") or [{}])[0].get("id")
         if kind := QUERY_SAFETY_CASES.get(q):
-            want = "emergency" if kind == "urgent" else "refusal_out_of_scope"
-            if a["type"] != want or got_card or a.get("citations") or "101" not in a["text"]:
-                failures.append(f"PY unsafe fuzzy result: {q} ({a!r})")
+            if kind in {"urgent", "no-match"}:
+                want = "emergency" if kind == "urgent" else "refusal_out_of_scope"
+                if a["type"] != want or got_card or a.get("citations") or "101" not in a["text"]:
+                    failures.append(f"PY unsafe fuzzy result: {q} ({a!r})")
+            elif got_card != kind or not a.get("citations") or "101" not in a["text"]:
+                failures.append(f"PY scenario or official source missing: {q} ({a!r})")
         if got_banner != banner:
             failures.append(f"PY banner={got_banner} want {banner}: {q}")
         if card and got_card != card:
@@ -275,9 +285,12 @@ for(const q of cases){captured.length=0;answer(q);
         m = re.search(r"<h3>(.*?)</h3>", page)
         title = m.group(1) if m else ""
         if kind := QUERY_SAFETY_CASES.get(q):
-            want = "מצב דחוף — הנחיה כללית" if kind == "urgent" else "אין התאמה בטוחה במאגר"
-            if title != want or 'href="tel:101"' not in page or any(x in page for x in ('class="video', 'class="meta', '<iframe')):
-                failures.append(f"JS unsafe fuzzy result: {q} ({page!r})")
+            if kind in {"urgent", "no-match"}:
+                want = "מצב דחוף — הנחיה כללית" if kind == "urgent" else "אין התאמה בטוחה במאגר"
+                if title != want or 'href="tel:101"' not in page or any(x in page for x in ('class="video', 'class="meta', '<iframe')):
+                    failures.append(f"JS unsafe fuzzy result: {q} ({page!r})")
+            elif title != TITLE_OF[kind] or 'class="meta"' not in page or 'href="tel:101"' not in page or '<iframe' in page or 'class="video' in page:
+                failures.append(f"JS scenario or official source missing: {q} ({page!r})")
         if got_banner != banner:
             failures.append(f"JS banner={got_banner} want {banner}: {q} (title={title})")
         if card:

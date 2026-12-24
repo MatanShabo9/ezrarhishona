@@ -623,7 +623,8 @@ EMERGENCY_IDS = {"cpr-1", "cpr-child", "cpr-infant", "choking-adult", "choking-c
                  "chest-wound", "heat-1", "heat-athlete", "snake-1", "scorpion-1",
                  "poison-1", "co-poisoning", "overdose-1", "button-battery",
                  "pregnancy-bleeding", "suicide-risk", "bee-mouth", "crush-1",
-                 "trapped-earthquake", "smoke-1", "lightning-1"}
+                 "trapped-earthquake", "smoke-1", "lightning-1",
+                 "road-crash-witness", "child-hot-car", "fever-rash-red-flags", "acute-pain-red-flags"}
 
 
 @dataclass
@@ -665,6 +666,25 @@ QUERY_SAFETY = {
         r"(?:ו?פריח[הת]|(?:ו?נקוד|ו?כתמ)[א-ת]*)(?: [א-ת]+){0,7} (?:סגול[א-ת]*|(?:(?:ש)?לא (?:נעלמ|דועכ)[א-ת]*))(?: [א-ת]+){0,4}(?= |$)|חום(?: [א-ת]+){0,5} ו?(?:קשיון עורף|נוקשות (?:בצוואר|בעורף))",
         r"כאב(?:י)?(?: (?:פתאומי[א-ת]*|חזק[א-ת]*|עז[אה]?|חמור[אה]?|ו?חזק[א-ת]*)){1,4} ב(?:ה)?ב?טן|(?:כאבי? (?:בטן|בבטן)|כואב(?:ת)? (?:לי |לו |לה )?הבטן)(?: [א-ת]+){0,4} (?:חזק[א-ת]*|עז[אה]?|חמור[אה]?|פתאומי[א-ת]*|בפתאומיות|פתאום|בלתי נסבל[א-ת]*)|(?:פתאום|פתאומי|בפתאומיות) (?:[א-ת]+ ){0,4}(?:כאבי? בטן|כואב(?:ת)? (?:לי |לו |לה )?הבטן)",
     ],
+    # Indices refer to urgentPatterns above. These are explicit routes, not
+    # broad keyword matches; unrelated or ambiguous topics still fail closed.
+    "scenarioRoutes": {
+        "emergency-first-minute": {
+            "extra": r"(?:איך|האם|מתי) (?:ניגשים|ניגש|מתקרבים|עוזרים) (?:[א-ת]+ ){0,3}(?:בזירה מסוכנת|לזירה|לנפגע)|(?:[בה])?דקה הראשונה (?:באירוע|במקרה|של (?:אירוע|מקרה)) חירום|בטיחות (?:ה)?זירה|מה עושים (?:קודם|בהתחלה) (?:במצב|באירוע|במקרה) חירום",
+        },
+        "road-crash-witness": {"urgent": [0], "extra": r"(?:ראיתי|הייתי עד(?:ה)? ל|יש) (?:[א-ת]+ ){0,2}(?:תאונה בכביש|תאונה בין רכבים)"},
+        "child-hot-car": {
+            "urgent": [1],
+            "extra": r"(?:כלוא[אה]?|נתפס[אה]?|נשאר[אה]? לבד) (?:[א-ת]+ ){0,2}(?:ברכב|באוטו|במכונית)|(?:ראיתי|מצאתי) (?:[א-ת]+ ){0,3}(?:ברכב|באוטו|במכונית) (?:חם|לבד|נעול)",
+            "required": r"[הו]?(?:ילד(?:ה|ים|ות)?|תינוק(?:ת|ות)?|פעוט(?:ה|ות)?|קטין(?:ה)?)",
+        },
+        "fever-rash-red-flags": {
+            "urgent": [3],
+            "extra": r"חום (?:[א-ת]+ ){0,4}(?:ו?הידרדרות מהירה|ו?קשה להעיר|ו?פריחה [א-ת]+ שלא נעלמת בלחיצה)|(?:אי אפשר|קשה) להעיר (?:[א-ת]+ ){0,4}(?:עם|ויש) חום",
+        },
+        "acute-pain-red-flags": {"urgent": [2, 4]},
+    },
+    "scenarioNegation": r"(?:לא (?:הייתה|היתה|היה|קרתה|קרה)|אין) (?:[א-ת]+ ){0,2}(?:תאונת דרכים|פריחה|כאב ראש|כאב בטן)|לא (?:נעול[אה]?|נשכח[אה]?|ננעל[אה]?) (?:ברכב|באוטו|במכונית)|(?:כאבי? (?:ראש|בטן)) (?:[א-ת]+ ){0,2}לא (?:חזק[אה]?|פתאומי[אה]?)",
     "youngInfantFever": r"(?:תינוק(?:ת)? (?:בן|בת) (?:חודשיים|חודש|(?:[12]|אחד|אחת|שני|שתי) חודשים?|(?:[1-8]|אחד|אחת|שני|שתי|שלושה|שלוש|ארבעה|ארבע|חמישה|חמש|שישה|שש|שבעה|שבע|שמונה) שבועות?))(?![א-ת])",
     "temperature": r"(?:חום.{0,8}3[89](?:[.,][0-9])?|3[89](?:[.,][0-9])?.{0,8}חום)",
     "requiredContext": {
@@ -709,9 +729,25 @@ _URGENT_PATTERNS = [re.compile(r"(?:^| )(?:" + p + r")(?= |$)")
 _GENERIC_KEYS = _word_keys(QUERY_SAFETY["genericWords"])
 
 
-def _urgent_query(question: str) -> bool:
-    text = _clean_phrase(question)
-    return any(p.search(text) for p in _URGENT_PATTERNS)
+def _scenario_pattern(expr: str) -> re.Pattern:
+    return re.compile(r"(?:^| )(?:" + expr + r")(?= |$)")
+
+
+_SCENARIOS = {
+    card_id: ([*(_URGENT_PATTERNS[i] for i in rule.get("urgent", [])),
+               *([_scenario_pattern(rule["extra"])] if "extra" in rule else [])],
+              _scenario_pattern(rule["required"]) if "required" in rule else None)
+    for card_id, rule in QUERY_SAFETY["scenarioRoutes"].items()
+}
+_SCENARIO_NEGATION = _scenario_pattern(QUERY_SAFETY["scenarioNegation"])
+
+
+def _scenario_card(text: str) -> str | None:
+    if _SCENARIO_NEGATION.search(text):
+        return None
+    matches = [card_id for card_id, (patterns, required) in _SCENARIOS.items()
+               if (not required or required.search(text)) and any(p.search(text) for p in patterns)]
+    return matches[0] if len(matches) == 1 else None
 
 
 def tokenize(text: str) -> list[str]:
@@ -914,10 +950,12 @@ class FirstAidRAG:
         #    banner follows the words, on every path (answer/refusal/no-hit).
         d = detect_distress(q)
         urgent_prefix = "⚠️ זה נשמע כמו חירום — חייגו מיד 101 ופעלו לפי הנחיות המוקד.\n"
-        urgent = _urgent_query(q)
-        emerg_prefix = urgent_prefix if d["emergency"] or urgent else ""
         phrasing = _clean_phrase(q)
         exact = next((c for c in self.chunks if phrasing == _clean_phrase(c.title)), None)
+        scenario_id = exact.id if exact and exact.id in _SCENARIOS else _scenario_card(phrasing)
+        scenario = next((c for c in self.chunks if c.id == scenario_id), None)
+        urgent = scenario_id in EMERGENCY_IDS or any(p.search(phrasing) for p in _URGENT_PATTERNS)
+        emerg_prefix = urgent_prefix if d["emergency"] or urgent else ""
         gate = _breathing_gate(q, d, exact.id if exact else None)
 
         def dispatcher(arrest: bool = False) -> dict:
@@ -948,9 +986,6 @@ class FirstAidRAG:
                 return dispatcher(True)
             card = next(c for c in self.chunks if c.id == cpr)
             return deliver_card(card, emerg_prefix, hits=self.retrieve(q, k=3))
-        if urgent and not (d["severe_bleeding"] or d["breathing"] or d["unconscious"]):
-            return {"type": "emergency", "text": urgent_prefix + QUERY_SAFETY["urgentBody"],
-                    "citations": [], "retrieved": []}
         if self._matches(DIAGNOSIS_PATTERNS, q):
             return {"type": "refusal_diagnosis",
                     "text": emerg_prefix + "אני לא מאבחן ולא קובע מה יש לך. אם יש תסמינים מדאיגים פנה לרופא, ובחירום חייג 101.",
@@ -959,6 +994,15 @@ class FirstAidRAG:
             return {"type": "refusal_dosage",
                     "text": emerg_prefix + "אני לא ממליץ על תרופות או מינונים. שאל רופא או רוקח, ובחירום חייג 101.",
                     "citations": []}
+        # When a road casualty is not responsive but is confirmed to breathe
+        # normally, remain with the trauma guidance (no routine movement).
+        explicit_scenario = not (d["severe_bleeding"] or d["breathing"] or d["unconscious"])
+        road_with_normal_breathing = scenario_id == "road-crash-witness" and gate == "normal" and not d["severe_bleeding"]
+        if scenario and (explicit_scenario or road_with_normal_breathing):
+            return deliver_card(scenario, emerg_prefix)
+        if urgent and explicit_scenario:
+            return {"type": "emergency", "text": urgent_prefix + QUERY_SAFETY["urgentBody"],
+                    "citations": [], "retrieved": []}
         if d["normal_breathing"] and not d["emergency"]:
             return {"type": "no_distress",
                     "text": "לא זוהתה מצוקה נשימתית מהניסוח. אם מופיע קושי בנשימה, כאב בחזה או החמרה — חייגו 101.",
@@ -970,7 +1014,9 @@ class FirstAidRAG:
         if d["severe_bleeding"] and not (d["breathing"] or d["unconscious"]):
             card = next(c for c in self.chunks if c.id == "bleeding-1")
             return deliver_card(card, emerg_prefix)
-        hits = self.retrieve(q, k=3)
+        # The new scenario cards require their explicit route. Do not let
+        # a stray symptom or word select them through nearest-neighbor rank.
+        hits = [(c, sc) for c, sc in self.retrieve(q, k=3 + len(_SCENARIOS)) if c.id not in _SCENARIOS][:3]
         # 2) Breathing/unresponsive distress: specific card only with stated
         #    context; otherwise banner + generic guidance. Retrieval never
         #    guesses age, responsiveness, or an unrelated topic here.

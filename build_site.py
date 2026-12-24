@@ -57,6 +57,7 @@ query_safety = json.dumps(QUERY_SAFETY, ensure_ascii=False).replace("<", "\\u003
 html, n = re.subn(r"^const QUERY_SAFETY=.*;$", lambda _: "const QUERY_SAFETY=" + query_safety + ";",
                   html, count=1, flags=re.M)
 assert n == 1, "QUERY_SAFETY definition not found"
+assert set(QUERY_SAFETY["scenarioRoutes"]) <= {card["id"] for card in corpus}, "Missing scenario card"
 count = len(corpus)
 html = re.sub(r"\b\d+ נושאים", f"{count} נושאים", html)
 html = re.sub(r"\b\d+ נושאי", f"{count} נושאי", html)
