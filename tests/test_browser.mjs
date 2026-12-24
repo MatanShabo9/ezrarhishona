@@ -22,8 +22,10 @@ const CHROME = process.env.CHROME_BIN ||
    "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"].find(existsSync);
 if (!CHROME) { console.error("No Chromium found; set CHROME_BIN"); process.exit(2); }
 
+const QUERY_SAFETY_CASES = new Map(JSON.parse(readFileSync(join(ROOT,"tests","query_safety_cases.json"),"utf8")));
 // [question, expectBanner, titleIncludes | null, titleExcludes | null]
 const CASES = [
+  ...[...QUERY_SAFETY_CASES].map(([q,kind])=>[q,kind!=="no-match",kind==="urgent"?"מצב דחוף — הנחיה כללית":"אין התאמה בטוחה במאגר",null]),
   // Reported breakages, round by round
   ["אני לא מצליח לנשום", true, "קושי בנשימה", "החייאה"],
   ["היא לא מצליחה להכניס אוויר", true, "קושי בנשימה", null],
@@ -50,7 +52,7 @@ const CASES = [
   ["חום גבוה בילד", false, "חום", null],
   ["דימום חזק שלא נעצר", true, "דימום", null],
   ["מה יש לי אם כואב לי הראש", false, "אבחון", null],
-  ["תכתוב לי שיר על הים", false, "אינו במאגר", null],
+  ["תכתוב לי שיר על הים", false, "אין התאמה בטוחה במאגר", null],
   // Negated cause never shows its card; urgency wording is uniform
   ["אין לי אלרגיה אבל אני לא מצליח לנשום", true, "קושי בנשימה", "אלרגית"],
   ["אין לי חרדה", false, "לא צוין מצב", "חרדה"],
@@ -182,6 +184,8 @@ async function submit(q) {
       banner: !!last.querySelector('.emergency'),
       title: (last.querySelector('h3') || {}).textContent || '',
       text: last.innerText,
+      phone: !!last.querySelector('a[href="tel:101"]'),
+      wrongCardUi: !!last.querySelector('.video,.topic-video,.meta,iframe'),
     };
   })()`);
 }
@@ -191,7 +195,8 @@ for (const [q, banner, titleIn, titleOut] of CASES.filter(row => !GATE_CASES.has
   const conditional = banner && /101 אם קשה|אם קשה או מחמיר|קשה או לא משתפר/.test(got.text || "");
   const bleedOrderBad = banner && got.title.includes("דימום") && (got.text || "").includes("בפציעה קלה")
     && got.text.indexOf("בפציעה קלה") < got.text.indexOf("לוחצים ישירות");
-  const ok = !got.error && got.banner === banner && !conditional && !bleedOrderBad
+  const goodFallback = !QUERY_SAFETY_CASES.has(q) || (got.phone && !got.wrongCardUi);
+  const ok = !got.error && got.banner === banner && !conditional && !bleedOrderBad && goodFallback
     && (!titleIn || got.title.includes(titleIn))
     && (!titleOut || !got.title.includes(titleOut));
   check(JSON.stringify(q), ok,

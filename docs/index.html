@@ -154,12 +154,12 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:8px 20px 30px
     <ol>
       <li>בדיקת בטיחות של השאלה: חירום, אבחון או מינון.</li>
       <li>חיפוש במאגר 130 הנושאים ודירוג ההתאמה לכל נושא.</li>
-      <li>הצגת הנושא המתאים ביותר כהנחיות.</li>
+      <li>הצגת הנחיות רק אם נמצא נושא שמתאים בביטחון.</li>
       <li>ציון המקור הרשמי וקישור אליו, לצד הדגמת וידאו מתאימה.</li>
       <li>אם לא נמצאה התאמה מספקת, המערכת מודיעה שאין במאגר מידע בנושא ואינה ממציאה תשובה.</li>
     </ol>
     <h3>בדיקת איכות ומגבלות</h3>
-    <p>המערכת נבדקה במבחן פנימי של 242 שאלות בסך הכול — 224 שאלות שליפה בניסוח חופשי (לא מכותרות הנושאים) ו־18 שאלות בטיחות (Hit@1 = 0.924 (92.4%), כלומר 207/224 שאלות שליפה; Hit@3 = 224/224). זהו מבחן בדיקה פנימי על שאלות שנכתבו לצורך הבדיקה וכווננו מולו, לא מדד חיצוני. המידע במדריך כללי בלבד, אינו מחליף הכשרה בעזרה ראשונה או טיפול של צוות רפואי, ובכל ספק יש לחייג 101.</p>
+    <p>המערכת נבדקה במבחן פנימי של 242 שאלות בסך הכול — 224 שאלות שליפה בניסוח חופשי (לא מכותרות הנושאים) ו־18 שאלות בטיחות (Hit@1 = 0.768 (76.8%), כלומר 172/224 שאלות שליפה; Hit@3 = 175/224). זהו מבחן פנימי, לא מדד חיצוני או בדיקה רפואית. תשובות ללא כרטיס נספרות כהחמצה במדד השליפה, גם כשהמענה הנכון הוא להציג הנחיה כללית ולהפנות ל־101. המידע במדריך כללי בלבד, אינו מחליף הכשרה בעזרה ראשונה או טיפול של צוות רפואי, ובכל ספק יש לחייג 101.</p>
   </div>
 </dialog>
 <footer>130 נושאי עזרה ראשונה · מד״א · פיקוד העורף · משרד הבריאות<br>המידע כללי בלבד ואינו מחליף רופא או צוות רפואי. בחירום חייגו 101.<br><span style="font-size:12px">פותח על ידי מתן שבו | <a href="https://github.com/MatanShabo9/ezrarhishona" target="_blank" rel="noopener">GitHub — קוד הפרויקט</a> | <a href="https://www.linkedin.com/in/matan-shabo-54601a320/" target="_blank" rel="noopener">LinkedIn</a></span></footer>
@@ -172,6 +172,27 @@ const norm=s=>s.replace(/[ךםןףץ]/g,c=>FIN[c]);
 function stem(w){w=norm(SYN[w]||w);for(let i=0;i<2;i++){if(w.length>2&&"הבלמושכ".includes(w[0])){w=norm(SYN[w.slice(1)]||w.slice(1))}else break}for(const suf of["ים","ות","תי","נו","הם","הן","כם","כן","יו","יה","ית","ה","י","ו","ך"]){if(w.length>4&&w.endsWith(suf)){w=w.slice(0,-suf.length);break}}return w}
 const words=t=>(t.toLowerCase().match(/[א-תa-z0-9]+/g)||[]).filter(w=>!STOP.has(w)).flatMap(w=>(SYN[w]||w).split(" ").map(stem));
 function tokenize(t){const ws=words(t),out=[...ws,...ws];for(let i=0;i<ws.length-1;i++)out.push(ws[i]+"_"+ws[i+1],ws[i]+"_"+ws[i+1]);for(const w of ws)for(let i=0;i<w.length-2;i++)out.push(w.slice(i,i+3));return out}
+const QUERY_SAFETY={"urgentPatterns": ["(?:[בלש]|ו)?(?:תאונת|תאונות) (?:ה)?דרכים|(?:תאונת|תאונה עם) (?:רכב|אופניים|אופנוע|קורקינט)|(?:נדרס|נדרסה|דרסו|נפגעתי) (?:על ידי |מ)?(?:אוטו|רכב)|נדרס|נדרסה|נדרסתי|(?:אוטו|רכב|מכונית|אופנוע) (?:דרס|דרסה|פגע|פגעה)", "(?:נ(?:נע|עו)ל|נלכד|נשכח|נתקע|לכוד|השאירו|נשאר לבד)[א-ת]*(?: [א-ת]+){0,4} (?:ב|בתוך )?(?:רכב|מכונית|אוטו)|(?:ב)?(?:רכב|מכונית|אוטו)(?: [א-ת]+){0,4} (?:נ(?:נע|עו)ל|נלכד|נשכח|נתקע|לכוד|לבד)[א-ת]*", "(?:כאבי? ראש|כואב (?:לי |לו |לה )?(?:ה)?ראש)(?: [א-ת]+){0,5} (?:פתאומי[א-ת]*|בפתאומיות|פתאום|חזק[א-ת]*|עז[אה]?|חריג[אה]?|הכי (?:חזק|גרוע))|(?:פתאום|פתאומי|בפתאומיות) (?:[א-ת]+ ){0,4}(?:כאבי? ראש|כואב (?:לי |לו |לה )?(?:ה)?ראש)", "(?:ו?פריח[הת]|(?:ו?נקוד|ו?כתמ)[א-ת]*)(?: [א-ת]+){0,7} (?:סגול[א-ת]*|(?:(?:ש)?לא (?:נעלמ|דועכ)[א-ת]*))(?: [א-ת]+){0,4}(?= |$)|חום(?: [א-ת]+){0,5} ו?(?:קשיון עורף|נוקשות (?:בצוואר|בעורף))", "כאב(?:י)?(?: (?:פתאומי[א-ת]*|חזק[א-ת]*|עז[אה]?|חמור[אה]?|ו?חזק[א-ת]*)){1,4} ב(?:ה)?ב?טן|(?:כאבי? (?:בטן|בבטן)|כואב(?:ת)? (?:לי |לו |לה )?הבטן)(?: [א-ת]+){0,4} (?:חזק[א-ת]*|עז[אה]?|חמור[אה]?|פתאומי[א-ת]*|בפתאומיות|פתאום|בלתי נסבל[א-ת]*)|(?:פתאום|פתאומי|בפתאומיות) (?:[א-ת]+ ){0,4}(?:כאבי? בטן|כואב(?:ת)? (?:לי |לו |לה )?הבטן)"], "youngInfantFever": "(?:תינוק(?:ת)? (?:בן|בת) (?:חודשיים|חודש|(?:[12]|אחד|אחת|שני|שתי) חודשים?|(?:[1-8]|אחד|אחת|שני|שתי|שלושה|שלוש|ארבעה|ארבע|חמישה|חמש|שישה|שש|שבעה|שבע|שמונה) שבועות?))(?![א-ת])", "temperature": "(?:חום.{0,8}3[89](?:[.,][0-9])?|3[89](?:[.,][0-9])?.{0,8}חום)", "requiredContext": {"button-battery": "בלע|נכנס[אה]? ל(?:ו |ה )?פה|בליעת|נבלע", "magnet-swallow": "בלע|נכנס[אה]? ל(?:ו |ה )?פה|בליעת|נבלע", "swallowed-object": "בלע|נכנס[אה]? ל(?:ו |ה )?פה|בליעת|נבלע"}, "urgentTitle": "מצב דחוף — הנחיה כללית", "urgentBody": "לא נמצאה התאמה בטוחה לכרטיס במאגר. תארו למוקד מה קרה ומסרו מיקום מדויק. אל תיכנסו למקום שאינו בטוח.", "noMatchTitle": "אין התאמה בטוחה במאגר", "noMatchBody": "לא נמצאה הנחיה שמתאימה בביטחון לשאלה. לא יוצג כרטיס משוער. במצב חירום רפואי חייגו מיד {101} ופעלו לפי הנחיות המוקד.", "score": 0.33, "margin": 0.045, "singleScore": 0.43, "singleMaxDF": 3, "maxAnchorDF": 19, "shortAnchors": ["חשמל", "מכת", "כלב", "שן", "לסת", "גב", "אף", "ברק", "דם", "מוקד", "מדא"], "genericWords": "אוויר ימים מים אוכל גוף יד רגל ראש שריר ירך ילד ילדה תינוק תינוקת פעוט מבוגר אדם בן בת חום חזק כאב כאבים פתאום פתאומי פתאומית אחרי לפני נשימה טיפול חשד חדש נושא אני יש מאוד שלי שלו שלה מהיר כל עוד הרבה לא כן ממש איבר חריג משהו שאלה מקרה סרטון כתוב כתבי תכתוב תכתבי שיר ספר סיפור מתכון תרגם משחק חדשות מחיר קנייה", "aliases": {"burn-1": ["כוויה", "כוויה ביד"], "stroke-1": ["שבץ", "שבץ מוחי"], "aed-1": ["דפיברילטור"], "nosebleed-1": ["דימום מהאף", "דם מהאף"], "faint-1": ["התעלפות"], "cpr-infant": ["החייאה לתינוק", "החייאה לתינוקת"], "bleeding-1": ["איך עוצרים דימום חזק"]}};
+const cleanPhrase=t=>(t.toLowerCase().match(/[א-תa-z0-9]+/g)||[]).join(" ");
+const urgentQueryPatterns=QUERY_SAFETY.urgentPatterns.map(p=>new RegExp(`(?:^| )(?:${p})(?= |$)`));
+const genericQueryKeys=new Set(words(QUERY_SAFETY.genericWords));
+const queryKeys=new Map(CORPUS.map(c=>[c.id,new Set(words(`${c.topic} ${c.title} ${c.keywords||""}`))]));
+const titleKeys=new Map(CORPUS.map(c=>[c.id,new Set(words(c.title))]));
+const queryDf=new Map();queryKeys.forEach(keys=>keys.forEach(w=>queryDf.set(w,(queryDf.get(w)||0)+1)));
+function confidentMatch(q,hits){
+  const top=hits[0];if(!top||top.score<QUERY_SAFETY.score)return false;
+  if(hits.length>1&&top.score-hits[1].score<QUERY_SAFETY.margin)return false;
+  const keys=queryKeys.get(top.c.id),terms=[...new Set(words(q))].filter(w=>!genericQueryKeys.has(w));
+  const raw=new Set(cleanPhrase(q).split(" "));
+  const short=new Set(QUERY_SAFETY.shortAnchors.filter(w=>raw.has(w)||[..."הבלמושכ"].some(p=>raw.has(p+w))).map(stem));
+  const anchors=terms.filter(w=>(w.length>=3||short.has(w))&&keys.has(w)&&queryDf.get(w)<=QUERY_SAFETY.maxAnchorDF);
+  const required=QUERY_SAFETY.requiredContext[top.c.id],otherTerms=terms.filter(w=>!keys.has(w)).length;
+  if(required&&!new RegExp(required).test(q))return false;
+  if(anchors.length>=2&&otherTerms<=2*anchors.length)return true;
+  return anchors.length===1&&top.score>=QUERY_SAFETY.singleScore
+    &&anchors[0].length>=3&&titleKeys.get(top.c.id).has(anchors[0])&&queryDf.get(anchors[0])<=QUERY_SAFETY.singleMaxDF
+    &&otherTerms<=1;
+}
 const docs=CORPUS.map(c=>`${c.topic} ${c.topic} ${c.title} ${c.title} ${c.title} ${c.keywords||""} ${c.keywords||""} ${c.keywords||""} ${c.text}`);
 const docToks=docs.map(d=>{const m=new Map();for(const t of tokenize(d))m.set(t,(m.get(t)||0)+1);return m});
 const df=new Map();docToks.forEach(m=>m.forEach((_,t)=>df.set(t,(df.get(t)||0)+1)));
@@ -511,7 +532,7 @@ function detectDistress(q){
     ambiguous,patientText:q};
 }
 const EMERG_IDS=new Set(["airway-1", "allergy-1", "amputation-1", "asthma-1", "bee-mouth", "breathing-difficulty", "button-battery", "cardiac-1", "chest-wound", "choking-adult", "choking-child", "choking-infant", "choking-pregnant", "co-poisoning", "cpr-1", "cpr-child", "cpr-infant", "crush-1", "drowning-1", "electric-1", "epipen-1", "febrile-seizure", "heat-1", "heat-athlete", "internal-bleeding", "lightning-1", "overdose-1", "poison-1", "pregnancy-bleeding", "scorpion-1", "seizure-1", "seizure-water", "shock-1", "smoke-1", "snake-1", "stroke-1", "suicide-risk", "tourniquet-1", "trapped-earthquake"]); // injected by build_site.py from src.rag.EMERGENCY_IDS
-const OTHER_EMERG=[/טובעת/,/התחשמלה/,/כאב בחזה/,/לחץ בחזה/,/דימום.*לא נעצר/,/טובע/,/שוקע/,/קטיעה|נקטע/,/להתאבד|רוצה למות/,/התחשמל/,/מכת חום/,/פרכוס/,/שבץ/,/הכשת/,/עקרב/,/אלרגית קשה/,/הכיש/,/תתאבד/,/שפתיים.*נפח|נפיחות.*אלרגיה/,/הרעלה/,/חבלת ראש/,/סוללת כפתור/,/פחמן חד/,/מנת יתר/,/אובדנ/,/דימום בהריון/];
+const OTHER_EMERG=[/טובעת/,/התחשמלה/,/כאב בחזה/,/לחץ בחזה/,/דימום.*לא נעצר/,/טובע/,/שוקע/,/קטיעה|נקטע/,/להתאבד|רוצה למות/,/התחשמל/,/מכת חום/,/פרכוס/,/שבץ/,/הכשת/,/עקרב/,/אלרגית קשה/,/הכיש/,/תתאבד/,/שפתיים.*נפח|נפיחות.*אלרגיה/,/הרעלה/,/חבלת ראש/,/בלע[א-ת]*.{0,24}סוללת כפתור|סוללת כפתור.{0,24}(?:נבלע|בלע[א-ת]*|בפה)/,/פחמן חד/,/מנת יתר/,/אובדנ/,/דימום בהריון/];
 function specificContext(q,d){
   const tokList=dtoks(q),toks=new Set(tokList);
   if(stated(tokList,new Set(["אלרגיה","אלרגי","אלרגית","אנפילקסיס","אפיפן"]))||(["בוטנים","אגוזים","בוטן"].some(w=>toks.has(w))&&/נפח|נפיחות|שפתיים/.test(q)&&!negatedBefore(tokList,new Set(["בוטנים","אגוזים","בוטן"]))))return"allergy-1";
@@ -604,8 +625,10 @@ function answer(q){
   //    the words on every path (answer / refusal / no-hit).
   const d=detectDistress(q);
   const banner=`<div class="emergency">מצב חירום: יש לחייג מיד <a href="tel:101">101</a> ולפעול לפי הנחיות המוקד.</div>`;
-  const emergBanner=d.emergency?banner:"";
-  const exact=CORPUS.find(c=>c.title===q);
+  const phrasing=cleanPhrase(q),urgent=urgentQueryPatterns.some(re=>re.test(phrasing));
+  const emergBanner=d.emergency||urgent?banner:"";
+  const exact=CORPUS.find(c=>cleanPhrase(c.title)===phrasing);
+  const safeResponse=(title,text,prefix="")=>addBot(`${prefix}<h3>${esc(title)}</h3><p>${esc(text).replace("{101}",'<a href="tel:101">101</a>')}</p>`);
   const gate=breathingGate(q,d,exact?.id);
   let top=null,breathNote="",genericTitle="";
   const cardById=id=>({c:CORPUS.find(c=>c.id===id),score:1});
@@ -619,6 +642,8 @@ function answer(q){
     if(cpr)top=cardById(cpr);
     else dispatcher(true);
   }else{
+    if(urgent&&!d.severeBleeding&&!d.breathing&&!d.unconscious)
+      return safeResponse(QUERY_SAFETY.urgentTitle,QUERY_SAFETY.urgentBody,banner);
     if(DIAG.some(r=>r.test(q)))return addBot(`${emergBanner}<h3>אבחון רפואי</h3><p>המדריך אינו מאבחן ואינו קובע את סיבת התסמינים. במקרה של תסמינים מדאיגים יש לפנות לרופא, ובמצב חירום לחייג <a href="tel:101">101</a>.</p>`);
     if(DOSE.some(r=>r.test(q)))return addBot(`${emergBanner}<h3>תרופות ומינונים</h3><p>המדריך אינו ממליץ על תרופות או על מינונים. יש להיוועץ ברופא או ברוקח, ובמצב חירום לחייג <a href="tel:101">101</a>.</p>`);
     if(d.normal&&!d.emergency)return addBot(`<h3>לא זוהתה מצוקה נשימתית</h3><p>מהניסוח לא זוהתה מצוקה נשימתית. אם מופיע קושי בנשימה, כאב בחזה או החמרה — יש לחייג <a href="tel:101">101</a>.</p>`);
@@ -636,9 +661,11 @@ function answer(q){
           if(!hits.length)return addBot(`${emergBanner}<h3>לא צוין מצב מהניסוח</h3><p>מהניסוח לא צוין מצב שדורש הנחיה. אם מופיעים תסמינים או מצוקה — במצב חירום יש לחייג <a href="tel:101">101</a>.</p>`);
         }
       }
+      let alias=Object.keys(QUERY_SAFETY.aliases).find(id=>QUERY_SAFETY.aliases[id].includes(phrasing));
+      if(new RegExp(QUERY_SAFETY.youngInfantFever).test(phrasing)&&new RegExp(QUERY_SAFETY.temperature).test(q))alias="infant-fever-young";
+      if(alias&&!negIds.has(alias))hits=[cardById(alias)];
       top=hits[0];
-      const qw=new Set(words(q)),tw=new Set(words(`${top.c.topic} ${top.c.title} ${top.c.keywords||""}`));
-      const outOfScope=!top||top.score<0.12||![...qw].some(w=>tw.has(w)&&!["אוויר","יומ","מימ","אוכל","גוף","יד","רגל","ראש","שיר","יר"].includes(w));
+      const outOfScope=!((top&&alias===top.c.id)||confidentMatch(q,hits));
       if(outOfScope&&negIds.size&&!(d.breathing||d.unconscious))
         return addBot(`${emergBanner}<h3>לא צוין מצב מהניסוח</h3><p>מהניסוח לא צוין מצב שדורש הנחיה. אם מופיעים תסמינים או מצוקה — במצב חירום יש לחייג <a href="tel:101">101</a>.</p>`);
       // 2) Breathing/unresponsive distress: specific card only with stated
@@ -659,8 +686,10 @@ function answer(q){
         else top=cardById("breathing-difficulty");
       }
       else if(d.severeBleeding)top=cardById("bleeding-1");
+      else if(outOfScope&&d.emergency)
+        return safeResponse(QUERY_SAFETY.urgentTitle,QUERY_SAFETY.urgentBody,banner);
       else if(outOfScope)
-        return addBot(`${emergBanner}<h3>הנושא אינו במאגר</h3><p>לא נמצא במאגר מידע רשמי המתאים לשאלה, ולכן לא תוצג תשובה משוערת. במצב חירום יש לחייג <a href="tel:101">101</a>.</p>`);
+        return safeResponse(QUERY_SAFETY.noMatchTitle,QUERY_SAFETY.noMatchBody,emergBanner);
       else if(/^(cpr|choking)/.test(top.c.id)){
         // Age/responsiveness-specific cards need stated context.
         const allowed=(top.c.id==="cpr-infant"&&d.age==="infant")
@@ -678,7 +707,7 @@ function answer(q){
   // No exact-title, retrieval, or cause route can bypass the same gate.
   // This replaces the body before rendering, copying, or speaking it.
   if(gate!=="normal"&&safetyPattern.sideLying.test(top.c.text))dispatcher(d.unconscious);
-  const emerg=d.emergency||(exact&&EMERG_IDS.has(top.c.id))||!!genericTitle;
+  const emerg=d.emergency||urgent||(exact&&EMERG_IDS.has(top.c.id))||!!genericTitle;
   const title=genericTitle||top.c.title;
   const offerFebrileConfirmation=exact?.id==="febrile-seizure"&&gate==="ordinary"&&!!breathNote;
   const answerBody=breathNote||(safetyPattern.sideLying.test(top.c.text)?BREATHING_SAFETY.sideCondition+" "+top.c.text:top.c.text);

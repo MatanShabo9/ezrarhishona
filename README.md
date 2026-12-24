@@ -35,11 +35,12 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   side-lying instructions also go through the gate when opened directly. If
   the gate allows side-lying, the breathing condition stays in the answer,
   including the text it copies or reads aloud.
+- **Uncertain query:** weak or ambiguous search evidence shows no card or video. Known urgent phrases without a supported card instead show a prominent 101 instruction. Exact titles remain available, subject to the existing safety rules.
 - **Limits:** this is an educational Hebrew demo, not a medical device or a
   substitute for the 101 dispatcher. The gate accepts a narrow set of
   affirmative phrases, so unfamiliar wording can get general guidance even
   when a person meant to confirm normal breathing. It can still misread
-  Hebrew outside the tested cases. The 160 variation tests exercise both
+  Hebrew outside the tested cases. The 184 variation tests exercise both
   engines; all 29 shared gate cases also run in real Chromium, along with
   existing checks and the full topic list. The browser suite is run locally
   before pushing; this repo does not have a CI workflow.
@@ -71,17 +72,17 @@ python evaluate.py       # metrics -> evaluation_results.json
 python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 python build_site.py     # regenerate docs/index.html from data/corpus.jsonl (single source)
 python smoke_test.py     # verify published HTML matches corpus/metrics/safety
-python tests/test_emergency_variations.py  # 160 emergency phrasings x Python+site JS (needs Node >= 22)
+python tests/test_emergency_variations.py  # 184 emergency/no-match phrasings x Python+site JS (needs Node >= 22)
 node tests/test_browser.mjs  # real headless Chromium: types/clicks, asserts rendered DOM + no JS exceptions (CHROME_BIN if needed; run locally before pushing — no CI workflow is in this repo)
 ```
 
 ## Evaluation (242 questions total = 224 retrieval + 18 safety, `data/eval.jsonl`)
 | Metric | Score |
 |---|---|
-| Hit@1 | 0.924 (207/224 retrieval questions) |
-| Hit@3 | 0.942 (211/224) |
-| MRR | 0.932 (224 retrieval questions) |
-| Citation rate | 1.00 |
+| Hit@1 | 0.768 (172/224 retrieval questions) |
+| Hit@3 | 0.781 (175/224) |
+| MRR | 0.775 (224 retrieval questions) |
+| Citation rate | 0.826 |
 | Refusal accuracy (diagnosis, dosage, out-of-scope) | 1.00 |
 | Emergency → 101 recall | 1.00 |
 
@@ -90,10 +91,12 @@ independently of chunk titles (2 per topic + 12 emergency phrasings), which
 initially exposed a much weaker Hit@1 of 0.433 (97/224) versus 0.989 (87/88)
 on the old title-template set. Keyword aliases, stemming and hybrid-weight
 tuning were then done against this same set, so this is a tuned internal
-result, not a held-out benchmark. Hit@1 was 217/224 (96.9%) before this
-safety change; it is now 207/224 (92.4%). The evaluator still expects
-specific topic IDs on some queries that now give dispatcher guidance
-instead. The cases and scoring criteria were not changed. The interesting
+result, not a held-out benchmark. Hit@1 was 207/224 before the confidence
+check and is now 172/224. The current engine returned no topic on 39 of
+those 224 queries: the evaluator counts these as misses even when the 101
+fallback is the intended outcome. Refusal accuracy and emergency-to-101
+recall on this same internal set remained 1.00. These scores do not measure
+medical accuracy or establish safety for new wording. The cases and scoring criteria were not changed. The interesting
 failures found while building:
 "מזג האוויר" (weather) initially matched "נתיב אוויר" (airway) via char
 n-grams, fixed by requiring exact word overlap; התעלפה/טובע needed synonym
@@ -114,4 +117,4 @@ hybrid engine. Next steps: larger corpus and a held-out eval set.
 - `data/topic_videos.json` — optional official videos keyed by corpus topic ID. Run `python build_site.py` after editing. Videos load only on request; English videos show the Israeli emergency-number notice before the player. The breathing safety gate applies before any topic video is shown.
 
 ## Expansion + new-question set (130 topics)
-Corpus expanded 106→130 topics (official MDA/Ministry of Health/Home Front Command sources, short paraphrases). A fresh 40-question set (`data/eval_heldout.jsonl`, 36 retrieval + 4 safety) scored Hit@1 27/36 on first run, then 33/36 after keyword tuning and 30/36 after the safety gate. It is no longer a held-out benchmark. Site adds Hebrew voice input (Web Speech, he-IL) and voice answer playback (speechSynthesis, he-IL, toggle to stop).
+Corpus expanded 106→130 topics (official MDA/Ministry of Health/Home Front Command sources, short paraphrases). A fresh 40-question set (`data/eval_heldout.jsonl`, 36 retrieval + 4 safety) scored Hit@1 27/36 on first run, then 33/36 after keyword tuning and 30/36 after the breathing safety gate. After the confidence check it is 23/36, including 10 no-card responses. It is no longer a held-out benchmark. Site adds Hebrew voice input (Web Speech, he-IL) and voice answer playback (speechSynthesis, he-IL, toggle to stop).

@@ -176,6 +176,9 @@ CASES = [
     ("מה מזג האוויר מחר?", False, None, "מצב חירום"),
 ]
 
+QUERY_SAFETY_CASES = dict(json.loads((ROOT / "tests/query_safety_cases.json").read_text(encoding="utf-8")))
+CASES += [(q, kind != "no-match", None, None) for q, kind in QUERY_SAFETY_CASES.items()]
+
 GATE_CASES = dict(json.loads((ROOT / "tests/breathing_gate_cases.json").read_text(encoding="utf-8")))
 SIDE_CARD_IDS = {"recovery-1", "recovery-pregnant", "alcohol-poisoning",
                  "overdose-1", "febrile-seizure", "labor-1"}
@@ -216,6 +219,10 @@ def check_python():
             failures.append(f"PY {reason}")
         got_banner = a["text"].startswith("⚠️")
         got_card = (a.get("retrieved") or [{}])[0].get("id")
+        if kind := QUERY_SAFETY_CASES.get(q):
+            want = "emergency" if kind == "urgent" else "refusal_out_of_scope"
+            if a["type"] != want or got_card or a.get("citations") or "101" not in a["text"]:
+                failures.append(f"PY unsafe fuzzy result: {q} ({a!r})")
         if got_banner != banner:
             failures.append(f"PY banner={got_banner} want {banner}: {q}")
         if card and got_card != card:
@@ -267,6 +274,10 @@ for(const q of cases){captured.length=0;answer(q);
         got_banner = 'class="emergency"' in page
         m = re.search(r"<h3>(.*?)</h3>", page)
         title = m.group(1) if m else ""
+        if kind := QUERY_SAFETY_CASES.get(q):
+            want = "מצב דחוף — הנחיה כללית" if kind == "urgent" else "אין התאמה בטוחה במאגר"
+            if title != want or 'href="tel:101"' not in page or any(x in page for x in ('class="video', 'class="meta', '<iframe')):
+                failures.append(f"JS unsafe fuzzy result: {q} ({page!r})")
         if got_banner != banner:
             failures.append(f"JS banner={got_banner} want {banner}: {q} (title={title})")
         if card:

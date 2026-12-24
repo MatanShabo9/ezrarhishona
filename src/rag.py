@@ -26,7 +26,6 @@ import numpy as np
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 DISCLAIMER = "מידע כללי בלבד, אינו מחליף רופא או צוות רפואי. בחירום חייגו 101."
-MIN_SCORE = 0.12
 STOPWORDS = {"מה", "איך", "האם", "של", "את", "על", "עם", "לי", "לו", "היא", "הוא", "עושים", "לעשות", "מחר", "היום", "מזג", "צריך", "אפשר", "מתי", "איפה", "למה"}
 SYNONYMS = {"התעלפה": "עילפון", "התעלף": "עילפון", "טובע": "טביעה", "טובעת": "טביעה",
             "נכוויתי": "כוויה", "נכווה": "כוויה", "התחשמל": "התחשמלות", "שבר": "שברים", "לשבר": "שברים", "נחנק": "חנק",
@@ -319,7 +318,7 @@ def _stated(toks: list[str], words: set[str]) -> bool:
 
 OTHER_EMERGENCY_PATTERNS = [
     r"טובעת", r"התחשמלה", r"כאב בחזה", r"לחץ בחזה", r"דימום.*לא נעצר",
-    r"טובע", r"שוקע", r"קטיעה|נקטע", r"להתאבד|רוצה למות", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הכיש", r"תתאבד", r"שפתיים.*נפח|נפיחות.*אלרגיה", r"הרעלה", r"חבלת ראש", r"סוללת כפתור", r"פחמן חד", r"מנת יתר", r"אובדנ", r"דימום בהריון",
+    r"טובע", r"שוקע", r"קטיעה|נקטע", r"להתאבד|רוצה למות", r"התחשמל", r"מכת חום", r"פרכוס", r"שבץ", r"הכשת", r"עקרב", r"אלרגית קשה", r"הכיש", r"תתאבד", r"שפתיים.*נפח|נפיחות.*אלרגיה", r"הרעלה", r"חבלת ראש", r"בלע[א-ת]*.{0,24}סוללת כפתור|סוללת כפתור.{0,24}(?:נבלע|בלע[א-ת]*|בפה)", r"פחמן חד", r"מנת יתר", r"אובדנ", r"דימום בהריון",
 ]
 
 # --- Patient binding ---------------------------------------------------------
@@ -656,6 +655,65 @@ def stem(w: str) -> str:
     return w
 
 
+# Shared with the static engine. High-risk phrases are routed before fuzzy
+# retrieval and never mapped to an unrelated diagnosis or video.
+QUERY_SAFETY = {
+    "urgentPatterns": [
+        r"(?:[בלש]|ו)?(?:תאונת|תאונות) (?:ה)?דרכים|(?:תאונת|תאונה עם) (?:רכב|אופניים|אופנוע|קורקינט)|(?:נדרס|נדרסה|דרסו|נפגעתי) (?:על ידי |מ)?(?:אוטו|רכב)|נדרס|נדרסה|נדרסתי|(?:אוטו|רכב|מכונית|אופנוע) (?:דרס|דרסה|פגע|פגעה)",
+        r"(?:נ(?:נע|עו)ל|נלכד|נשכח|נתקע|לכוד|השאירו|נשאר לבד)[א-ת]*(?: [א-ת]+){0,4} (?:ב|בתוך )?(?:רכב|מכונית|אוטו)|(?:ב)?(?:רכב|מכונית|אוטו)(?: [א-ת]+){0,4} (?:נ(?:נע|עו)ל|נלכד|נשכח|נתקע|לכוד|לבד)[א-ת]*",
+        r"(?:כאבי? ראש|כואב (?:לי |לו |לה )?(?:ה)?ראש)(?: [א-ת]+){0,5} (?:פתאומי[א-ת]*|בפתאומיות|פתאום|חזק[א-ת]*|עז[אה]?|חריג[אה]?|הכי (?:חזק|גרוע))|(?:פתאום|פתאומי|בפתאומיות) (?:[א-ת]+ ){0,4}(?:כאבי? ראש|כואב (?:לי |לו |לה )?(?:ה)?ראש)",
+        r"(?:ו?פריח[הת]|(?:ו?נקוד|ו?כתמ)[א-ת]*)(?: [א-ת]+){0,7} (?:סגול[א-ת]*|(?:(?:ש)?לא (?:נעלמ|דועכ)[א-ת]*))(?: [א-ת]+){0,4}(?= |$)|חום(?: [א-ת]+){0,5} ו?(?:קשיון עורף|נוקשות (?:בצוואר|בעורף))",
+        r"כאב(?:י)?(?: (?:פתאומי[א-ת]*|חזק[א-ת]*|עז[אה]?|חמור[אה]?|ו?חזק[א-ת]*)){1,4} ב(?:ה)?ב?טן|(?:כאבי? (?:בטן|בבטן)|כואב(?:ת)? (?:לי |לו |לה )?הבטן)(?: [א-ת]+){0,4} (?:חזק[א-ת]*|עז[אה]?|חמור[אה]?|פתאומי[א-ת]*|בפתאומיות|פתאום|בלתי נסבל[א-ת]*)|(?:פתאום|פתאומי|בפתאומיות) (?:[א-ת]+ ){0,4}(?:כאבי? בטן|כואב(?:ת)? (?:לי |לו |לה )?הבטן)",
+    ],
+    "youngInfantFever": r"(?:תינוק(?:ת)? (?:בן|בת) (?:חודשיים|חודש|(?:[12]|אחד|אחת|שני|שתי) חודשים?|(?:[1-8]|אחד|אחת|שני|שתי|שלושה|שלוש|ארבעה|ארבע|חמישה|חמש|שישה|שש|שבעה|שבע|שמונה) שבועות?))(?![א-ת])",
+    "temperature": r"(?:חום.{0,8}3[89](?:[.,][0-9])?|3[89](?:[.,][0-9])?.{0,8}חום)",
+    "requiredContext": {
+        "button-battery": r"בלע|נכנס[אה]? ל(?:ו |ה )?פה|בליעת|נבלע",
+        "magnet-swallow": r"בלע|נכנס[אה]? ל(?:ו |ה )?פה|בליעת|נבלע",
+        "swallowed-object": r"בלע|נכנס[אה]? ל(?:ו |ה )?פה|בליעת|נבלע",
+    },
+    "urgentTitle": "מצב דחוף — הנחיה כללית",
+    "urgentBody": "לא נמצאה התאמה בטוחה לכרטיס במאגר. תארו למוקד מה קרה ומסרו מיקום מדויק. אל תיכנסו למקום שאינו בטוח.",
+    "noMatchTitle": "אין התאמה בטוחה במאגר",
+    "noMatchBody": "לא נמצאה הנחיה שמתאימה בביטחון לשאלה. לא יוצג כרטיס משוער. במצב חירום רפואי חייגו מיד {101} ופעלו לפי הנחיות המוקד.",
+    "score": 0.33,
+    "margin": 0.045,
+    "singleScore": 0.43,
+    "singleMaxDF": 3,
+    "maxAnchorDF": 19,
+    "shortAnchors": ["חשמל", "מכת", "כלב", "שן", "לסת", "גב", "אף", "ברק", "דם", "מוקד", "מדא"],
+    "genericWords": "אוויר ימים מים אוכל גוף יד רגל ראש שריר ירך ילד ילדה תינוק תינוקת פעוט מבוגר אדם בן בת חום חזק כאב כאבים פתאום פתאומי פתאומית אחרי לפני נשימה טיפול חשד חדש נושא אני יש מאוד שלי שלו שלה מהיר כל עוד הרבה לא כן ממש איבר חריג משהו שאלה מקרה סרטון כתוב כתבי תכתוב תכתבי שיר ספר סיפור מתכון תרגם משחק חדשות מחיר קנייה",
+    "aliases": {
+        "burn-1": ["כוויה", "כוויה ביד"],
+        "stroke-1": ["שבץ", "שבץ מוחי"],
+        "aed-1": ["דפיברילטור"],
+        "nosebleed-1": ["דימום מהאף", "דם מהאף"],
+        "faint-1": ["התעלפות"],
+        "cpr-infant": ["החייאה לתינוק", "החייאה לתינוקת"],
+        "bleeding-1": ["איך עוצרים דימום חזק"],
+    },
+}
+
+
+def _clean_phrase(text: str) -> str:
+    return " ".join(re.findall(r"[א-תa-zA-Z0-9]+", text.lower()))
+
+
+def _word_keys(text: str) -> set[str]:
+    return {stem(x) for w in re.findall(r"[א-תa-zA-Z0-9]+", text.lower())
+            if w not in STOPWORDS for x in SYNONYMS.get(w, w).split()}
+
+
+_URGENT_PATTERNS = [re.compile(r"(?:^| )(?:" + p + r")(?= |$)")
+                    for p in QUERY_SAFETY["urgentPatterns"]]
+_GENERIC_KEYS = _word_keys(QUERY_SAFETY["genericWords"])
+
+
+def _urgent_query(question: str) -> bool:
+    text = _clean_phrase(question)
+    return any(p.search(text) for p in _URGENT_PATTERNS)
+
+
 def tokenize(text: str) -> list[str]:
     words = []
     for w in re.findall(r"[א-תa-zA-Z0-9]+", text.lower()):
@@ -708,6 +766,40 @@ class FirstAidRAG:
             self.kw_sets.append(ks)
         self.kw_df = Counter()
         for ks in self.kw_sets: self.kw_df.update(ks)
+        self.query_keys = {c.id: _word_keys(f"{c.topic} {c.title} {c.keywords}") for c in self.chunks}
+        self.query_df = Counter(w for keys in self.query_keys.values() for w in keys)
+        self.title_keys = {c.id: _word_keys(c.title) for c in self.chunks}
+
+    def _confident(self, q: str, hits: list[tuple[Chunk, float]]) -> bool:
+        if not hits:
+            return False
+        card, score = hits[0]
+        if score < QUERY_SAFETY["score"]:
+            return False
+        if len(hits) > 1 and score - hits[1][1] < QUERY_SAFETY["margin"]:
+            return False
+        terms = _word_keys(q) - _GENERIC_KEYS
+        # Hebrew stemming can reduce short concrete terms (e.g. שן). Allow
+        # those only if the original spelling or a single attached prefix
+        # is present, never because a different word stemmed to it.
+        raw = set(_clean_phrase(q).split())
+        short = {stem(w) for w in QUERY_SAFETY["shortAnchors"]
+                 if w in raw or any(p + w in raw for p in "הבלמושכ")}
+        anchors = {w for w in terms & self.query_keys[card.id]
+                   if (len(w) >= 3 or w in short) and self.query_df[w] <= QUERY_SAFETY["maxAnchorDF"]}
+        required = QUERY_SAFETY["requiredContext"].get(card.id)
+        if required and not re.search(required, q):
+            return False
+        other_terms = terms - self.query_keys[card.id]
+        if len(anchors) >= 2 and len(other_terms) <= 2 * len(anchors):
+            return True
+        # BM25 min-max gives even a weak best hit a boost. A lone term is
+        # accepted only if it is an unusually specific title term and there
+        # is real lexical support for the rest of the question.
+        return (len(anchors) == 1 and score >= QUERY_SAFETY["singleScore"]
+                and any(len(w) >= 3 and w in self.title_keys[card.id] and self.query_df[w] <= QUERY_SAFETY["singleMaxDF"]
+                        for w in anchors)
+                and len(other_terms) <= 1)
 
     def retrieve(self, query: str, k: int = 3) -> list[tuple[Chunk, float]]:
         q = self.embedder.embed([query])[0]
@@ -822,8 +914,10 @@ class FirstAidRAG:
         #    banner follows the words, on every path (answer/refusal/no-hit).
         d = detect_distress(q)
         urgent_prefix = "⚠️ זה נשמע כמו חירום — חייגו מיד 101 ופעלו לפי הנחיות המוקד.\n"
-        emerg_prefix = urgent_prefix if d["emergency"] else ""
-        exact = next((c for c in self.chunks if c.title == q), None)
+        urgent = _urgent_query(q)
+        emerg_prefix = urgent_prefix if d["emergency"] or urgent else ""
+        phrasing = _clean_phrase(q)
+        exact = next((c for c in self.chunks if phrasing == _clean_phrase(c.title)), None)
         gate = _breathing_gate(q, d, exact.id if exact else None)
 
         def dispatcher(arrest: bool = False) -> dict:
@@ -854,6 +948,9 @@ class FirstAidRAG:
                 return dispatcher(True)
             card = next(c for c in self.chunks if c.id == cpr)
             return deliver_card(card, emerg_prefix, hits=self.retrieve(q, k=3))
+        if urgent and not (d["severe_bleeding"] or d["breathing"] or d["unconscious"]):
+            return {"type": "emergency", "text": urgent_prefix + QUERY_SAFETY["urgentBody"],
+                    "citations": [], "retrieved": []}
         if self._matches(DIAGNOSIS_PATTERNS, q):
             return {"type": "refusal_diagnosis",
                     "text": emerg_prefix + "אני לא מאבחן ולא קובע מה יש לך. אם יש תסמינים מדאיגים פנה לרופא, ובחירום חייג 101.",
@@ -925,17 +1022,29 @@ class FirstAidRAG:
                     return {"type": "no_condition",
                             "text": emerg_prefix + "מהניסוח לא צוין מצב שדורש הנחיה. אם מופיעים תסמינים או מצוקה — בחירום חייגו 101.",
                             "citations": [], "retrieved": []}
-        q_words = {stem(x) for w in re.findall(r"[א-תa-zA-Z0-9]+", q.lower()) if w not in STOPWORDS for x in SYNONYMS.get(w, w).split()}
-        top_words = {stem(w) for w in re.findall(r"[א-תa-zA-Z0-9]+", f"{hits[0][0].topic} {hits[0][0].title} {hits[0][0].keywords}".lower())} if hits else set()
-        out_of_scope = not hits or hits[0][1] < MIN_SCORE or not ((q_words & top_words) - {"אוויר", "יומ", "מימ", "אוכל", "גוף", "יד", "רגל", "ראש", "שיר", "יר"})
+        alias_id = next((key for key, aliases in QUERY_SAFETY["aliases"].items() if phrasing in aliases), None)
+        if alias_id and alias_id not in neg_ids:
+            alias = next((c for c in self.chunks if c.id == alias_id), None)
+            if alias is not None:
+                hits = [(alias, 1.0)]
+        # The dedicated infant query is a temperature + explicit age, not a
+        # speculative low-score interpretation of ordinary childhood fever.
+        if re.search(QUERY_SAFETY["youngInfantFever"], phrasing) and re.search(QUERY_SAFETY["temperature"], q):
+            infant = next((c for c in self.chunks if c.id == "infant-fever-young"), None)
+            if infant is not None:
+                alias_id, hits = infant.id, [(infant, 1.0)]
+        out_of_scope = not ((hits and alias_id == hits[0][0].id) or self._confident(q, hits))
         if out_of_scope and neg_ids:
             return {"type": "no_condition",
                     "text": emerg_prefix + "מהניסוח לא צוין מצב שדורש הנחיה. אם מופיעים תסמינים או מצוקה — בחירום חייגו 101.",
                     "citations": [], "retrieved": []}
+        if out_of_scope and d["emergency"]:
+            return {"type": "emergency", "text": urgent_prefix + QUERY_SAFETY["urgentBody"],
+                    "citations": [], "retrieved": []}
         if out_of_scope:
             return {"type": "refusal_out_of_scope",
-                    "text": emerg_prefix + "אין לי מידע אמין על זה במקורות הרשמיים שבמאגר, אז לא אמציא תשובה. בחירום חייג 101.",
-                    "citations": []}
+                    "text": emerg_prefix + QUERY_SAFETY["noMatchBody"].replace("{101}", "101"),
+                    "citations": [], "retrieved": []}
         top, score = hits[0]
         # Age/responsiveness-specific cards need stated context even outside
         # the distress route; an exact topic-title click is explicit context.
@@ -955,7 +1064,7 @@ class FirstAidRAG:
                 return self._card_answer(generic, emerg_prefix or
                                          "⚠️ זה נשמע כמו חירום — חייגו מיד 101 ופעלו לפי הנחיות המוקד.\n",
                                          body=body, hits=hits)
-        emergency = d["emergency"] or (exact_title and top.id in EMERGENCY_IDS)
+        emergency = d["emergency"] or urgent or (exact_title and top.id in EMERGENCY_IDS)
         prefix = urgent_prefix if emergency else ""
         if side_lying(top):
             return deliver_card(top, prefix, hits=hits)
