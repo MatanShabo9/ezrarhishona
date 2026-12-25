@@ -40,7 +40,7 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
   substitute for the 101 dispatcher. The gate accepts a narrow set of
   affirmative phrases, so unfamiliar wording can get general guidance even
   when a person meant to confirm normal breathing. It can still misread
-  Hebrew outside the tested cases. The 196 variation tests exercise both
+  Hebrew outside the tested cases. The 204 variation tests exercise both
   engines; all 29 shared gate cases also run in real Chromium, along with
   existing checks and the full topic list. The browser suite is run locally
   before pushing; this repo does not have a CI workflow.
@@ -59,7 +59,7 @@ It refuses to diagnose, refuses medication/dosage questions, and puts
 135 short paraphrased chunks in `data/corpus.jsonl` covering bleeding, burns, fractures, electrocution, CPR (adult/child/infant), AED, choking (adult/infant), recovery position, stroke, seizure, anaphylaxis, snake/scorpion/bee, animal bites, nosebleed, sprain, head injury, poisoning, hypothermia, dehydration, eye injury, knocked-out tooth, asthma, low blood sugar, fainting, cardiac warning signs, anxiety, drowning, heat stroke/exhaustion, and calling 101, each citing its official source (55 cards cite the general MDA BLS 2016 PDF, labelled as such with a check date; these citations do not identify a section or page): Home Front Command (oref.org.il), MDA (mdais.org), and the
 Ministry of Health (health.gov.il), with IFRC guidance for the new emergency and symptom cards. No long copyrighted text is copied.
 
-The infant CPR card uses [MDA dispatch instructions](https://www.mdais.org/101/howto-ambulance): call 101 and start CPR under dispatcher guidance. It is a first-action prompt, not a standalone CPR tutorial or a claim about which compression technique MDA currently teaches. The dedicated young-infant fever card cites [the Ministry of Health's November 2026 meningitis page](https://me.health.gov.il/parenting/raising-children/common-childhood-diseases-and-symptoms/viral-diseases/meningitis/) for the 38°C-or-higher threshold and the separate age bands. The general child-fever card is unchanged and still cites [the older Ministry of Health fever page](https://me.health.gov.il/parenting/raising-children/common-childhood-diseases-and-symptoms/fever/high-temperature-and-fever/); it uses a different threshold and does not give the same instructions for infants under three months. These two source updates are not a clinical review of the full corpus.
+The infant CPR card uses [MDA dispatch instructions](https://www.mdais.org/101/howto-ambulance): call 101 and start CPR under dispatcher guidance. It is a first-action prompt, not a standalone CPR tutorial or a claim about which compression technique MDA currently teaches. The dedicated young-infant fever card cites [the Ministry of Health's November 2026 meningitis page](https://me.health.gov.il/parenting/raising-children/common-childhood-diseases-and-symptoms/viral-diseases/meningitis/) for the 38°C-or-higher threshold and the separate age bands. The general child-fever card uses the same threshold and young-infant age bands, plus age-appropriate monitoring and warning signs for older infants and children based on [the Ministry of Health's general fever page](https://me.health.gov.il/parenting/raising-children/common-childhood-diseases-and-symptoms/fever/high-temperature-and-fever/). The older page uses different wording for the threshold and ages; the cards follow the newer guidance for those details. The two engines route common queries with an explicit young-infant age and a fever measurement, including 40°C and above, to the dedicated card without overriding emergency routing. These updates are not a clinical review of the full corpus.
 
 Five scenario cards added after the 130-card coverage audit: first minute of an emergency, witnessing a road crash, child alone in a hot or locked car, fever with rash or rapid decline, and sudden severe headache or severe abdominal pain. These use explicit recognition rather than fuzzy retrieval and retain the existing 101 fallback and breathing safety gate. Sources include [IFRC 2025](https://www.ifrc.org/document/ifrc-international-first-aid-resuscitation-and-education-guidelines-2025), [MDA dispatch instructions](https://www.mdais.org/101/howto-ambulance), [MDA hot-car alert](https://www.mdais.org/news/2707201), and [Israel Ministry of Health red flags](https://me.health.gov.il/parenting/raising-children/common-childhood-diseases-and-symptoms/viral-diseases/meningitis/).
 
@@ -76,7 +76,7 @@ python evaluate.py       # metrics -> evaluation_results.json
 python web/server.py     # Hebrew RTL web chat -> http://localhost:8000
 python build_site.py     # regenerate docs/index.html from data/corpus.jsonl (single source)
 python smoke_test.py     # verify published HTML matches corpus/metrics/safety
-python tests/test_emergency_variations.py  # 196 emergency/no-match phrasings x Python+site JS (needs Node >= 22)
+python tests/test_emergency_variations.py  # 204 emergency/no-match phrasings x Python+site JS (needs Node >= 22)
 node tests/test_browser.mjs  # real headless Chromium: types/clicks, asserts rendered DOM + no JS exceptions (CHROME_BIN if needed; run locally before pushing — no CI workflow is in this repo)
 ```
 

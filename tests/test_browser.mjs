@@ -52,6 +52,8 @@ const CASES = [
   // Safety paths keep the banner; ordinary topics still answer
   ["לתינוק בן חודשיים יש 38.4 חום", false, "חום", "החייאה"],
   ["חום גבוה בילד", false, "חום", null],
+  ["תינוק בן חודשיים עם חום 40 ופריחה סגולה שלא נעלמת בלחיצה", true, "חום עם פריחה חריגה", null],
+  ["תינוק בן חודשיים עם חום 40 לא מגיב ולא נושם", true, "החייאה בתינוק", "חום בתינוק צעיר"],
   ["דימום חזק שלא נעצר", true, "דימום", null],
   ["מה יש לי אם כואב לי הראש", false, "אבחון", null],
   ["תכתוב לי שיר על הים", false, "אין התאמה בטוחה במאגר", null],
@@ -219,9 +221,27 @@ check("infant CPR shows immediate 101 and dispatcher-led CPR, without a hand tec
     && infantCpr.source === "https://www.mdais.org/101/howto-ambulance",
   JSON.stringify(infantCpr));
 
-for (const age of ["חודש", "חודשיים"]) {
-  const fever = await submit(`לתינוק בן ${age} יש 38 חום`);
-  check(`young-infant fever at 38°C (${age}) shows both age bands and the MOH citation`,
+const childFever = await submit("חום גבוה בילד");
+check("child fever aligns the young-infant bands and keeps older-child warning signs",
+  childFever.title === "חום גבוה בילד" && !childFever.banner
+    && childFever.body.includes("38°C ומעלה") && !childFever.body.includes("מעל 38")
+    && childFever.body.includes("לפני גיל חודשיים: פנו מיד לחדר מיון, גם אם אין תסמינים נוספים.")
+    && childFever.body.includes("מגיל חודשיים ועד גיל שלושה חודשים עם חום של 38°C ומעלה: פנו לבדיקה רפואית דחופה.")
+    && childFever.body.includes("אם התינוק רפוי, ישנוני באופן חריג או פחות ערני, פנו מיד לחדר מיון.")
+    && childFever.body.includes("בתינוקות מגיל שלושה חודשים ובילדים")
+    && childFever.body.includes("קשיי נשימה, אפטיות, ישנוניות חריגה, סירוב לשתות או החמרה")
+    && childFever.source?.endsWith("/viral-diseases/meningitis/"),
+  JSON.stringify(childFever));
+
+for (const [question, context] of [
+  ["לתינוק בן חודש יש 38 חום", "38°C, one month old"],
+  ["לתינוק בן חודשיים יש 38 חום", "38°C, two months old"],
+  ["תינוק בן חודשיים עם 40 חום", "40°C, two months old"],
+  ["לתינוקת בת חודש חום של 40,2°C", "40.2°C with comma and units"],
+  ["לתינוק בן חודשיים יש 41.1 מעלות חום", "41.1°C before fever keyword"],
+]) {
+  const fever = await submit(question);
+  check(`young-infant fever (${context}) shows both age bands and the MOH citation`,
     fever.title === "חום בתינוק צעיר"
       && fever.body.includes("38°C ומעלה")
       && fever.body.includes("לפני גיל חודשיים, פנו מיד לחדר מיון, גם אם אין תסמינים נוספים.")

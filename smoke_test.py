@@ -29,7 +29,7 @@ checks = {
     "negation handling": "negAbility" in html and "לא זוהתה מצוקה נשימתית" in html,
     "emergency ids banner": "const EMERG_IDS=new Set(" in html and "EMERG_IDS.has(" in html,
     "no age guess penalty": "score-=0.15" in html,
-    "fever-child source fixed": any(c["id"]=="fever-child" and "high-temperature-and-fever" in c["source_url"] for c in site),
+    "fever-child cites newer MOH guidance": any(c["id"] == "fever-child" and c["source_url"].endswith("/viral-diseases/meningitis/") for c in site),
     "scroll-margin mobile": "scroll-margin-top" in html,
     "aria-expanded reset": 'menuBtn").setAttribute("aria-expanded","false")' in html,
     "air-intake concepts": "INTAKE" in html and "לקחת" in html,

@@ -62,9 +62,16 @@ def test_specific_breathing_context_preserved():
     assert rag.answer("בעלי בלע חתיכת בשר ולא יכול לנשום או לדבר")["retrieved"][0]["id"] == "choking-adult"
     assert rag.answer("יש לי צפצופים וקשה לי לנשום, המשאף לא עוזר")["retrieved"][0]["id"] == "asthma-1"
 
-def test_fever_child_source():
-    c = next(c for c in rag.chunks if c.id == "fever-child")
-    assert "high-temperature-and-fever" in c.source_url
+def test_fever_child_aligns_young_infant_guidance_and_retains_older_child_warnings():
+    a = rag.answer("חום גבוה בילד")
+    assert a["retrieved"][0]["id"] == "fever-child"
+    assert "38°C ומעלה" in a["text"] and "מעל 38" not in a["text"]
+    assert "לפני גיל חודשיים: פנו מיד לחדר מיון, גם אם אין תסמינים נוספים." in a["text"]
+    assert "מגיל חודשיים ועד גיל שלושה חודשים עם חום של 38°C ומעלה: פנו לבדיקה רפואית דחופה." in a["text"]
+    assert "אם התינוק רפוי, ישנוני באופן חריג או פחות ערני, פנו מיד לחדר מיון." in a["text"]
+    assert "בתינוקות מגיל שלושה חודשים ובילדים" in a["text"]
+    assert "קשיי נשימה, אפטיות, ישנוניות חריגה, סירוב לשתות או החמרה" in a["text"]
+    assert a["citations"][0]["source_url"].endswith("/viral-diseases/meningitis/")
 
 
 def test_infant_cpr_calls_101_and_starts_cpr_under_dispatch():

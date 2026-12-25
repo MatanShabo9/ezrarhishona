@@ -173,6 +173,11 @@ CASES = [
     ("מה יש לי, אני לא מצליח לנשום", True, None, None),
     ("איך עוצרים דימום חזק?", False, "bleeding-1", "מצב חירום"),
     ("לתינוק בן חודשיים יש 38.4 חום", False, "infant-fever-young", "מצב חירום"),
+    ("תינוק בן חודשיים עם 40 חום", False, "infant-fever-young", None),
+    ("לתינוקת בת חודש חום של 40,2°C", False, "infant-fever-young", None),
+    ("לתינוק בן חודשיים יש 41.1 מעלות חום", False, "infant-fever-young", None),
+    ("תינוק בן חודשיים עם חום 40 ופריחה סגולה שלא נעלמת בלחיצה", True, "fever-rash-red-flags", None),
+    ("תינוק בן חודשיים עם חום 40 לא מגיב ולא נושם", True, "cpr-infant", None),
     ("מה מזג האוויר מחר?", False, None, "מצב חירום"),
 ]
 
