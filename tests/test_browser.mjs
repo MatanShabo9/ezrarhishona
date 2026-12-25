@@ -190,6 +190,8 @@ async function submit(q) {
       text: last.innerText,
       phone: !!last.querySelector('a[href="tel:101"]'),
       hasSource: !!last.querySelector('.meta a'),
+      source: last.querySelector('.meta a')?.href,
+      body: last.querySelector('ol')?.innerText || '',
       hasVideo: !!last.querySelector('.video,.topic-video,iframe'),
     };
   })()`);
@@ -208,6 +210,25 @@ for (const [q, banner, titleIn, titleOut] of CASES.filter(row => !GATE_CASES.has
     && (!titleOut || !got.title.includes(titleOut));
   check(JSON.stringify(q), ok,
     `banner=${got.banner} (want ${banner}) title=${JSON.stringify(got.title)} ${got.error || ""}`);
+}
+
+const infantCpr = await submit("תינוק לא נושם ולא מגיב");
+check("infant CPR shows immediate 101 and dispatcher-led CPR, without a hand technique",
+  infantCpr.title === "החייאה בתינוק" && infantCpr.banner && infantCpr.phone
+    && infantCpr.body.replace(/\s+/g, " ") === "אם התינוק לא מגיב ולא נושם כרגיל, חייגו מיד 101. התחילו מיד בהחייאת תינוק ופעלו לפי הנחיות מוקד מד״א."
+    && infantCpr.source === "https://www.mdais.org/101/howto-ambulance",
+  JSON.stringify(infantCpr));
+
+for (const age of ["חודש", "חודשיים"]) {
+  const fever = await submit(`לתינוק בן ${age} יש 38 חום`);
+  check(`young-infant fever at 38°C (${age}) shows both age bands and the MOH citation`,
+    fever.title === "חום בתינוק צעיר"
+      && fever.body.includes("38°C ומעלה")
+      && fever.body.includes("לפני גיל חודשיים, פנו מיד לחדר מיון, גם אם אין תסמינים נוספים.")
+      && fever.body.includes("מגיל חודשיים ועד גיל שלושה חודשים, פנו לבדיקה רפואית דחופה.")
+      && fever.body.includes("אם התינוק רפוי, ישנוני באופן חריג או פחות ערני, פנו מיד לחדר מיון.")
+      && fever.source?.endsWith("/viral-diseases/meningitis/"),
+    JSON.stringify(fever));
 }
 
 for (const [q, expected] of GATE_CASES) {

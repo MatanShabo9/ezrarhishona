@@ -65,3 +65,24 @@ def test_specific_breathing_context_preserved():
 def test_fever_child_source():
     c = next(c for c in rag.chunks if c.id == "fever-child")
     assert "high-temperature-and-fever" in c.source_url
+
+
+def test_infant_cpr_calls_101_and_starts_cpr_under_dispatch():
+    a = rag.answer("תינוק לא נושם ולא מגיב")
+    assert a["type"] == "emergency"
+    assert a["retrieved"][0]["id"] == "cpr-infant"
+    assert "אם התינוק לא מגיב ולא נושם כרגיל, חייגו מיד 101." in a["text"]
+    assert "התחילו מיד בהחייאת תינוק ופעלו לפי הנחיות מוקד מד״א." in a["text"]
+    assert "בשתי אצבעות" not in a["text"] and "תנוחת התאוששות" not in a["text"]
+    assert a["citations"][0]["source_url"] == "https://www.mdais.org/101/howto-ambulance"
+
+
+def test_young_infant_fever_at_exactly_38_covers_both_age_bands():
+    for age in ("חודש", "חודשיים"):
+        a = rag.answer(f"לתינוק בן {age} יש 38 חום")
+        assert a["retrieved"][0]["id"] == "infant-fever-young"
+        assert "38°C ומעלה" in a["text"]
+        assert "לפני גיל חודשיים, פנו מיד לחדר מיון, גם אם אין תסמינים נוספים." in a["text"]
+        assert "מגיל חודשיים ועד גיל שלושה חודשים, פנו לבדיקה רפואית דחופה." in a["text"]
+        assert "אם התינוק רפוי, ישנוני באופן חריג או פחות ערני, פנו מיד לחדר מיון." in a["text"]
+        assert a["citations"][0]["source_url"].endswith("/viral-diseases/meningitis/")
